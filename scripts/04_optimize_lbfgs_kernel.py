@@ -424,6 +424,23 @@ def run_main_pool(args, mountain, surface, recon, out_dir, resp=None):
         optimizer.zero_grad(set_to_none=True)
         tot = pool_utility(xy_module, batch, surface, recon, args.chunk, backward=True,
                            resp=resp, gen=gen_for(args.seed * 1000003 + epoch))   # per-step draws, resume-safe
+        # NaN debug (worktree only): stop at the first non-finite gradient and locate it with anomaly detection.
+        with torch.no_grad():
+            g = torch.cat([p.grad.flatten() for p in xy_module.parameters()])
+            xs, ys = xy_module.x.detach(), xy_module.y.detach()
+            dmin = torch.cdist(torch.stack([xs, ys], -1), torch.stack([xs, ys], -1)).fill_diagonal_(1e9).min()
+        if (epoch + 1) % 10 == 0 or not torch.isfinite(g).all():
+            print(f"  [dbg {epoch+1}] U={tot['U']:+.4f} |g|={float(g.nan_to_num().norm()):.3g} max|g|={float(g.nan_to_num().abs().max()):.3g} "
+                  f"nonfinite={int((~torch.isfinite(g)).sum())} min pair dist={float(dmin):.3f} m read={tot['read']:.3f}", flush=True)
+        if not torch.isfinite(g).all():
+            bad = (~torch.isfinite(g)).nonzero().flatten().tolist()
+            print(f"[dbg] non-finite grad at step {epoch+1}, entries {bad[:20]}", flush=True)
+            torch.save(dict(x=xs.cpu(), y=ys.cpu(), epoch=epoch), os.path.join(out_dir, "nan_state.pt")) if os.makedirs(out_dir, exist_ok=True) is None else None
+            optimizer.zero_grad(set_to_none=True)
+            with torch.autograd.detect_anomaly():
+                pool_utility(xy_module, batch, surface, recon, args.chunk, backward=True,
+                             resp=resp, gen=gen_for(args.seed * 1000003 + epoch))
+            raise SystemExit("[dbg] anomaly pass found nothing")
         torch.nn.utils.clip_grad_norm_(xy_module.parameters(), max_norm=args.grad_clip)
         optimizer.step()
         with torch.no_grad():
