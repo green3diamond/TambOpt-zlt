@@ -162,6 +162,81 @@ optimizations and scoring; it is left for future work.
 - **Stale docs**: `kernel.py:35` says nothing backprops through the kernel; `kernel.py:40` and `dual.py:16` cite
   THEORY §3.6; merge-conflict markers in four TAMBO-opt `conf/allshowers` yaml files.
 
+## Batch gradients and a physics-loss reconstruction (checked 28 Nov)
+
+Branch `grad-scaling` (`scripts/paper2/grad_scaling.py`, `ft_pinn.py`, `pinn_compare.py`); outputs in
+`tmp_rings/gscale/` and `tmp_rings/pinn/`.
+
+- **Does a bigger corpus make the batch gradients agree?** Gradient of Trig. 5° P at the uniform grid per 5,000-shower
+  chunk, batches of B showers built from consecutive chunks, mean cosine over all pairs of disjoint batches:
+
+  | Reconstruction, pool | 5k | 10k | 20k | 30k | 50k | B* (cos = 0.5) |
+  |---|---|---|---|---|---|---|
+  | DeepSets, flow matching | 0.51 | 0.67 | 0.84 | 0.90 | 0.94 | 4.5k |
+  | DeepSets (C8 fine-tuned), CORSIKA 8 | 0.33 | 0.42 | 0.63 | - | - | 12k |
+  | Analytic v1 (LlhamaFit), CORSIKA 8, no / with time noise | -0.01 / -0.03 | -0.01 / -0.03 | -0.01 / -0.07 | - | - | none |
+  | Analytic v1 (LlhamaFit), flow matching, no / with time noise | 0.00 / 0.00 | 0.00 / 0.00 | 0.01 / 0.00 | 0.01 / 0.01 | 0.00 / 0.01 | 7-10M |
+
+  DeepSets follows cos = B / (B + B*), i.e. sampling noise. The analytic gradient does not: the per-chunk gradient
+  norm spans 0.4 to 690 (a few showers dominate), so a larger corpus (e.g. 1-2M symbolic showers) would not fix it.
+- **Minimal PINN test.** The CORSIKA 8 fine-tune (`ft_c8.py`, 30k showers, 20 epochs) plus λ x LlhamaFit's plane-front
+  NLL of the predicted direction (t0 profiled in closed form, soft hits, behind-plane hinge). Regularisation only, no
+  new showers. λ = 0 reproduces the paper's DeepSets. Triggered showers, within 1° [%] / within 5° [%] / median [deg]:
+
+  CORSIKA 8:
+
+  | Layout | DS paper | v1 LlhamaFit | v3 LlhamaFit | PINN λ0 | PINN λ0.01 | PINN λ0.3 |
+  |---|---|---|---|---|---|---|
+  | grid | 33 / 94 / 1.38 | 51 / 88 / 0.96 | 39 / 82 / 1.36 | 34 / 94 / 1.38 | 31 / 91 / 1.52 | 25 / 90 / 1.65 |
+  | ugrid | 35 / 95 / 1.34 | 48 / 85 / 1.04 | 39 / 82 / 1.43 | 34 / 94 / 1.35 | 30 / 90 / 1.50 | 25 / 89 / 1.67 |
+  | disk 100 | 15 / 86 / 2.16 | 86 / 95 / 0.18 | 57 / 88 / 0.67 | 14 / 86 / 2.18 | 17 / 84 / 2.20 | 15 / 86 / 2.04 |
+  | disk 150 | 21 / 90 / 1.86 | 81 / 94 / 0.24 | 51 / 87 / 0.92 | 21 / 92 / 1.82 | 21 / 88 / 1.96 | 21 / 87 / 1.99 |
+  | disk 200 | 22 / 91 / 1.71 | 82 / 94 / 0.28 | 53 / 87 / 0.83 | 26 / 91 / 1.69 | 22 / 89 / 1.81 | 23 / 87 / 1.80 |
+  | disk 300 | 31 / 94 / 1.47 | 80 / 94 / 0.35 | 59 / 89 / 0.66 | 31 / 94 / 1.45 | 28 / 91 / 1.60 | 27 / 89 / 1.68 |
+  | disk 400 | 36 / 95 / 1.35 | 74 / 93 / 0.52 | 55 / 89 / 0.81 | 37 / 96 / 1.31 | 34 / 92 / 1.40 | 32 / 91 / 1.44 |
+  | tri33 r25 | 32 / 94 / 1.48 | 54 / 92 / 0.93 | 36 / 85 / 1.41 | 32 / 93 / 1.45 | 31 / 89 / 1.60 | 25 / 89 / 1.63 |
+  | tri33 disk R150 | 23 / 89 / 1.88 | 79 / 95 / 0.28 | 53 / 88 / 0.77 | 23 / 89 / 1.85 | 22 / 88 / 1.97 | 20 / 88 / 1.93 |
+  | SGD Orig. centre | 34 / 95 / 1.40 | 49 / 89 / 1.04 | 39 / 83 / 1.48 | 33 / 95 / 1.40 | 30 / 91 / 1.54 | 26 / 91 / 1.62 |
+  | SGD Orig. ugrid | 33 / 95 / 1.37 | 50 / 89 / 0.99 | 38 / 85 / 1.42 | 33 / 95 / 1.40 | 29 / 90 / 1.53 | 23 / 90 / 1.67 |
+  | Adam Trig5 P centre | 32 / 94 / 1.45 | 50 / 90 / 0.99 | 41 / 86 / 1.35 | 32 / 94 / 1.42 | 29 / 90 / 1.60 | 24 / 90 / 1.70 |
+  | Adam Trig5 P grid | 34 / 95 / 1.37 | 51 / 90 / 0.97 | 42 / 84 / 1.29 | 35 / 95 / 1.35 | 31 / 90 / 1.52 | 24 / 89 / 1.66 |
+  | Adam Trig5 step centre | 35 / 94 / 1.41 | 52 / 91 / 0.94 | 41 / 86 / 1.32 | 34 / 95 / 1.38 | 30 / 91 / 1.53 | 25 / 91 / 1.65 |
+  | Adam Trig5 step grid | 32 / 94 / 1.41 | 55 / 92 / 0.89 | 41 / 86 / 1.27 | 34 / 94 / 1.41 | 30 / 91 / 1.59 | 25 / 91 / 1.72 |
+
+  Flow matching (the PINN fine-tunes are CORSIKA 8 fine-tunes; DS paper is the run's flow-matching DeepSets):
+
+  | Layout | DS paper | v1 LlhamaFit | v3 LlhamaFit | PINN λ0 | PINN λ0.01 | PINN λ0.3 |
+  |---|---|---|---|---|---|---|
+  | grid | 37 / 97 / 1.26 | 21 / 65 / 2.96 | 18 / 61 / 3.54 | 24 / 91 / 1.68 | 24 / 92 / 1.72 | 22 / 91 / 1.78 |
+  | ugrid | 38 / 98 / 1.25 | 20 / 65 / 2.99 | 18 / 61 / 3.51 | 25 / 91 / 1.63 | 25 / 93 / 1.66 | 22 / 92 / 1.77 |
+  | disk 100 | 13 / 85 / 2.47 | 35 / 64 / 2.56 | 17 / 60 / 3.51 | 8 / 73 / 3.19 | 8 / 73 / 3.21 | 8 / 71 / 3.23 |
+  | disk 150 | 16 / 87 / 2.23 | 30 / 63 / 2.96 | 17 / 60 / 3.51 | 10 / 77 / 2.96 | 9 / 77 / 2.99 | 9 / 74 / 3.08 |
+  | disk 200 | 17 / 89 / 2.06 | 27 / 61 / 3.22 | 18 / 60 / 3.64 | 11 / 80 / 2.76 | 10 / 80 / 2.79 | 10 / 77 / 2.91 |
+  | disk 300 | 23 / 93 / 1.77 | 24 / 62 / 3.28 | 20 / 62 / 3.42 | 14 / 84 / 2.37 | 14 / 85 / 2.39 | 13 / 83 / 2.52 |
+  | disk 400 | 28 / 95 / 1.56 | 23 / 63 / 3.06 | 20 / 63 / 3.27 | 18 / 87 / 2.10 | 18 / 88 / 2.10 | 16 / 86 / 2.23 |
+  | tri33 r25 | 34 / 96 / 1.37 | 17 / 63 / 3.29 | 15 / 59 / 3.78 | 22 / 91 / 1.82 | 20 / 92 / 1.84 | 20 / 91 / 1.88 |
+  | tri33 disk R150 | 17 / 88 / 2.14 | 29 / 62 / 3.05 | 17 / 60 / 3.63 | 9 / 77 / 2.93 | 9 / 77 / 2.94 | 9 / 75 / 3.05 |
+  | SGD Orig. centre | 38 / 98 / 1.25 | 19 / 66 / 3.06 | 19 / 62 / 3.32 | 25 / 91 / 1.64 | 24 / 93 / 1.70 | 22 / 92 / 1.77 |
+  | SGD Orig. ugrid | 39 / 97 / 1.24 | 20 / 65 / 3.00 | 18 / 61 / 3.44 | 25 / 91 / 1.61 | 25 / 93 / 1.66 | 22 / 92 / 1.76 |
+  | Adam Trig5 P centre | 38 / 98 / 1.24 | 21 / 65 / 2.96 | 18 / 61 / 3.41 | 25 / 92 / 1.68 | 25 / 93 / 1.71 | 23 / 92 / 1.77 |
+  | Adam Trig5 P grid | 38 / 98 / 1.25 | 20 / 66 / 3.01 | 18 / 61 / 3.60 | 25 / 91 / 1.65 | 24 / 93 / 1.69 | 22 / 92 / 1.79 |
+  | Adam Trig5 step centre | 37 / 98 / 1.26 | 21 / 66 / 2.87 | 18 / 62 / 3.37 | 24 / 92 / 1.69 | 24 / 93 / 1.71 | 23 / 91 / 1.79 |
+  | Adam Trig5 step grid | 37 / 97 / 1.29 | 21 / 65 / 3.00 | 19 / 61 / 3.48 | 24 / 91 / 1.71 | 23 / 92 / 1.73 | 22 / 91 / 1.82 |
+
+  Rank correlation of the 15 layouts with the DS paper ranking:
+
+  | | C8, 1° | C8, 5° | FM, 1° | FM, 5° |
+  |---|---|---|---|---|
+  | PINN λ0 | 0.96 | 0.95 | 0.97 | 0.95 |
+  | PINN λ0.01 | 0.79 | 0.76 | 0.96 | 0.90 |
+  | PINN λ0.3 | 0.64 | 0.78 | 0.81 | 0.96 |
+  | v1 LlhamaFit | -0.69 | -0.64 | -0.79 | 0.79 |
+
+  The physics term lowers the accuracy (C8 grid within 1°: 34 → 31 → 25 % for λ = 0, 0.01, 0.3) and only reshuffles
+  the middle of the ranking. The plane-front term pulls the network toward the biased plane fit instead of toward
+  LlhamaFit's precision. LlhamaFit v1 nearly reverses the within-1° ranking (disks first) but agrees within 5° on flow
+  matching. Not tried: collocation events from LlhamaFit's forward model, and the timing term with curvature.
+
 ## Summary
 
 Most audit items are addressed or checked. The optimizer gradients, snap, surrogate paths and axis reference show
