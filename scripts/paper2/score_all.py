@@ -33,7 +33,8 @@ recon = S4.load_recon(os.environ.get("RECON_DIR", C.RECON_FOLDER + "_deepsets"),
 class HeldOut(S4.MainPool):
     def __init__(self):
         import showerdata
-        self.path = C.HELDOUT_SHOWER_CACHE_PATH
+        self.path = os.environ.get("HELDOUT_PATH", C.HELDOUT_SHOWER_CACHE_PATH)   # e.g. a symbolic corpus (symbolic/corpus.py)
+        print(f"held-out showers: {self.path}", flush=True)
         self.meta = _load_corpus_metadata(mountain, self.path, 0)
         self.n, self.bw = self.meta.k_sp, None
 
