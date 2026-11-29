@@ -4,7 +4,7 @@
 # the paper's settings (rerun_mean5k_submit.sh, r20 block). Run folder 21_malata_symbolic: inputs, the run-20 DeepSets
 # recon and ugrid.pt are links to run 20; corpus and kernel widths are its own. Guard: slurm/run21sym_guard.sh.
 #   bash slurm/run21sym_submit.sh [corpus|bw|opt|all] [dependency job id]
-#   corpus  primaries (test) -> draw, NTASKS array tasks on serial_requeue (8 CPUs, 128 GB) -> merge (test)
+#   corpus  primaries (test) -> draw, NTASKS array tasks on serial_requeue (8 CPUs, 55 GB, 1 h) -> merge (test)
 #   bw      shower-frame kernel widths, one GPU job per species (gpu_requeue)
 #   opt     Adam Trig. 5 deg P from grid and centre, each a chain of 3 x 10 h gpu_requeue jobs
 # Each stage waits for the previous one (afterok) when run with 'all', or for the given job id.
@@ -22,7 +22,7 @@ ARGS="--src $R20 --dst $DST --name cashed_showers_tau_dual"
 if [ $WHAT = all ] || [ $WHAT = corpus ]; then
     j1=$(sbatch --parsable $(dep $DEP) --chdir=$W -p test -c 2 --mem=32g -t 01:00:00 -J r21_prim -o $LOG/prim_%j.out \
          --wrap "$CORPUS primaries $ARGS")
-    j2=$(sbatch --parsable --dependency=afterok:$j1 --chdir=$W -p serial_requeue --requeue -c 8 --mem=128g -t 01:00:00 \
+    j2=$(sbatch --parsable --dependency=afterok:$j1 --chdir=$W -p serial_requeue --requeue -c 8 --mem=55g -t 01:00:00 \
          --array=0-$((NTASKS - 1)) -J r21_draw -o $LOG/draw_%A_%a.out --wrap "$CORPUS draw $ARGS --tasks $NTASKS")
     DEP=$(sbatch --parsable --dependency=afterok:$j2 --chdir=$W -p test -c 4 --mem=64g -t 08:00:00 -J r21_merge \
           -o $LOG/merge_%j.out --wrap "$CORPUS merge $ARGS && cp $R20.filter.json $DST/cashed_showers_tau_dual.pt.filter.json")
