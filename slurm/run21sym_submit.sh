@@ -22,7 +22,7 @@ ARGS="--src $R20 --dst $DST --name cashed_showers_tau_dual"
 if [ $WHAT = all ] || [ $WHAT = corpus ]; then
     j1=$(sbatch --parsable $(dep $DEP) --chdir=$W -p test -c 2 --mem=32g -t 01:00:00 -J r21_prim -o $LOG/prim_%j.out \
          --wrap "$CORPUS primaries $ARGS")
-    j2=$(sbatch --parsable --dependency=afterok:$j1 --chdir=$W -p serial_requeue --requeue -c 8 --mem=128g -t 04:00:00 \
+    j2=$(sbatch --parsable --dependency=afterok:$j1 --chdir=$W -p serial_requeue --requeue -c 8 --mem=128g -t 01:00:00 \
          --array=0-$((NTASKS - 1)) -J r21_draw -o $LOG/draw_%A_%a.out --wrap "$CORPUS draw $ARGS --tasks $NTASKS")
     DEP=$(sbatch --parsable --dependency=afterok:$j2 --chdir=$W -p test -c 4 --mem=64g -t 08:00:00 -J r21_merge \
           -o $LOG/merge_%j.out --wrap "$CORPUS merge $ARGS && cp $R20.filter.json $DST/cashed_showers_tau_dual.pt.filter.json")
