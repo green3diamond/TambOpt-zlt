@@ -139,15 +139,18 @@ Run 20 (Malata) with the Step-0 corpus redrawn by the symbolic model at the same
 - **Scores on the 5k symbolic held-out showers** (DeepSets of run 20, triggered showers; files
   `tmp_rings/symscore/r21/`):
 
-| Layout | within 1° | within 5° | Trig. 5° P utility |
-|---|---|---|---|
-| run 21 Adam from grid (step 375) | 37 % | 98 % | 0.802 |
-| run 21 Adam from centre (step 375) | 38 % | 98 % | 0.799 |
-| run 20 Adam Trig5 P grid (FM) | 35 % | 98 % | 0.757 |
-| run 20 Adam Trig5 P centre (FM) | 36 % | 98 % | 0.757 |
-| grid | 39 % | 98 % | 0.744 |
-| ugrid | 38 % | 98 % | 0.740 |
-| disk_r400 | 43 % | 98 % | 0.535 |
+| Layout | within 1° | within 5° | Trig. 5° P | Trig. 1° P | trig1_l0p1 |
+|---|---|---|---|---|---|
+| run 21 Adam from grid (step 375) | 37 % | 98 % | 0.802 | 0.451 | 0.362 |
+| run 21 Adam from centre (step 375) | 38 % | 98 % | 0.799 | 0.450 | 0.362 |
+| run 20 Adam Trig5 P grid (FM) | 35 % | 98 % | 0.757 | 0.420 | 0.335 |
+| run 20 Adam Trig5 P centre (FM) | 36 % | 98 % | 0.757 | 0.423 | 0.340 |
+| grid | 39 % | 98 % | 0.744 | 0.427 | 0.346 |
+| ugrid | 38 % | 98 % | 0.740 | 0.421 | 0.340 |
+| disk_r400 | 43 % | 98 % | 0.535 | 0.316 | 0.259 |
+
+trig1_l0p1: Trig. 1° P with width 0.25, Q_ref 5, λ 0.1 (per triggered shower 0.5° 0.89, 1° 0.53, 2° 0.10, 5° 0.05);
+`score_r21_utils.json` (gpu_test). The run-21 layouts lead on every trigger utility, also on this 1°-focused one.
 
 Optimizing on symbolic showers raises the Trig. 5° P utility on symbolic showers by 0.045 over the flow-matching
 optimized layouts, mostly through triggering; within 1° is not better (disk 400 m leads within 1° but triggers least).
