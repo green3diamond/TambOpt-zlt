@@ -237,6 +237,11 @@ Branch `grad-scaling` (`scripts/paper2/grad_scaling.py`, `ft_pinn.py`, `pinn_com
   LlhamaFit's precision. LlhamaFit v1 nearly reverses the within-1° ranking (disks first) but agrees within 5° on flow
   matching. Not tried: collocation events from LlhamaFit's forward model, and the timing term with curvature.
 
+  **Verdict: the PINN does not give a better reconstruction.** On CORSIKA 8, where it is trained, it is worse than
+  both DeepSets (grid within 1° 31 / 25 % vs 33 %; no layout gains more than 2 points) and the analytical fit
+  (LlhamaFit v1 51 % on grid, 74-86 % on the disks). On flow matching it is below the flow-matching DeepSets on every
+  layout. Not pursued further.
+
 ## Layouts optimized on symbolic showers, scored on three shower sources (checked 30 Nov)
 
 Run 21 is run 20 (Malata) with the Step-0 corpus redrawn by Jay's symbolic model at the same 464,024 primaries. Adam
@@ -298,6 +303,11 @@ symbolic-score, `docs/symbolic-score-test.md`, `scripts/paper2/r21_table.py`.
 - Over all showers they are best or within 1 point of best within 1° and within 5° on CORSIKA 8 and symbolic showers
   for all three reconstructions (e.g. CORSIKA 8 v1 within 1° 30 % vs grid 25 %); on flow matching they gain nothing.
 - Among triggered showers only, the disks and the centre blob lead, because they trigger only the easy showers.
+
+**Verdict: optimizing on symbolic showers does not change the best layouts.** As on flow matching, both starts end in
+an even spread over the whole slope (grid-like, no ring). The symbolic showers reconstruct the easy, compact-footprint
+showers better (disks and centre lead among triggered showers), but over all showers coverage still dominates: the
+layouts that trigger the most showers (run 21, grid, ugrid) lead on every source and reconstruction.
 
 ## Summary
 
