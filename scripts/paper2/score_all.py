@@ -4,7 +4,7 @@ response (BatchKernel) and utility code (modules/optimize/objective.utility_of_x
 Per layout: share of ALL showers within 1 / 2.5 / 5 deg, median angular error, |dlog10 E| < 0.2 share, detected share
 (>= 3 detectors with E > 1), expected Poisson trigger rate (2 m^2, k = 3), and the utilities
   orig (TAMBOPT_UTILITY=current), twotier_l0p3, twotier_l0 (5 deg), threetier, trig5_poisson, trig5_step,
-  trig1_poisson (1 deg / 0.2 / 5); bounded utilities divided by TWO_TIER_SCALE (so in [0, 1]).
+  trig1_poisson (1 deg / 0.2 / 5), trig1_l0p1 (1 deg / 0.25 / 5, lambda 0.1); bounded utilities divided by TWO_TIER_SCALE (so in [0, 1]).
 
     python score_all.py <out.json> <n_events> name=layout.pt ...
 Run under the run's guard (run 20: slurm/run20_guard.sh).
@@ -118,6 +118,9 @@ MODES = {
                        TRIG_WIDTH=1.0, TRIG_QREF=20.0),
     "trig1_poisson": dict(UTILITY_MODE="swgo_trigger", TWO_TIER_LAMBDA=0.3, TRIG_MODE="poisson", TRIG_THETA=1.0,
                           TRIG_WIDTH=0.2, TRIG_QREF=5.0),
+    # 1 deg focus with a small tail: 0.5 deg 0.89, 1 deg 0.53, 2 deg 0.10, 5 deg 0.05, 10 deg 0.02 per triggered shower
+    "trig1_l0p1": dict(UTILITY_MODE="swgo_trigger", TWO_TIER_LAMBDA=0.1, TRIG_MODE="poisson", TRIG_THETA=1.0,
+                       TRIG_WIDTH=0.25, TRIG_QREF=5.0),
 }
 
 res = json.load(open(out_path)) if os.path.exists(out_path) else {}
