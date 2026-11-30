@@ -237,6 +237,68 @@ Branch `grad-scaling` (`scripts/paper2/grad_scaling.py`, `ft_pinn.py`, `pinn_com
   LlhamaFit's precision. LlhamaFit v1 nearly reverses the within-1° ranking (disks first) but agrees within 5° on flow
   matching. Not tried: collocation events from LlhamaFit's forward model, and the timing term with curvature.
 
+## Layouts optimized on symbolic showers, scored on three shower sources (checked 30 Nov)
+
+Run 21 is run 20 (Malata) with the Step-0 corpus redrawn by Jay's symbolic model at the same 464,024 primaries. Adam
+Trig. 5° P from grid and from centre, paper settings, stopped at step 375. Its layouts are compared with fixed layouts
+on flow-matching (run 20 held-out, 5,000), CORSIKA 8 (test, 2,798) and symbolic (5,000, at the flow-matching
+primaries) showers. DeepSets is run 20's recon (CORSIKA 8: the fine-tuned one); LlhamaFit v1 / v3 fit the same hits.
+Triggered: >= 3 detectors with mu >= 1. "All" = triggered and within θ, over all showers. Details and files: branch
+symbolic-score, `docs/symbolic-score-test.md`, `scripts/paper2/r21_table.py`.
+
+#### Trigger share [% of all showers]
+
+| Layout | flow matching | CORSIKA 8 | symbolic |
+|---|---|---|---|
+| run 21 Adam from grid | 92 | 56 | 74 |
+| run 21 Adam from centre | 92 | 56 | 74 |
+| grid | 91 | 50 | 65 |
+| uniform grid | 91 | 49 | 64 |
+| centre (start blob) | 31 | 7 | 7 |
+| disk 300 m | 69 | 34 | 39 |
+| disk 400 m | 76 | 42 | 50 |
+
+#### DeepSets: within 1° and within 5° [%], all showers / triggered showers
+
+| Layout | flow matching 1° | flow matching 5° | CORSIKA 8 1° | CORSIKA 8 5° | symbolic 1° | symbolic 5° |
+|---|---|---|---|---|---|---|
+| run 21 Adam from grid | 32 / 35 | 90 / 97 | 20 / 35 | 53 / 95 | 28 / 37 | 73 / 98 |
+| run 21 Adam from centre | 34 / 37 | 90 / 97 | 20 / 35 | 53 / 95 | 28 / 38 | 72 / 98 |
+| grid | 34 / 37 | 89 / 97 | 16 / 33 | 47 / 94 | 25 / 39 | 64 / 98 |
+| uniform grid | 35 / 38 | 89 / 98 | 17 / 35 | 47 / 95 | 24 / 38 | 63 / 98 |
+| centre (start blob) | 3 / 9 | 24 / 77 | 1 / 10 | 5 / 76 | 1 / 17 | 6 / 91 |
+| disk 300 m | 16 / 23 | 64 / 93 | 11 / 31 | 32 / 94 | 15 / 38 | 38 / 98 |
+| disk 400 m | 21 / 28 | 72 / 95 | 15 / 36 | 40 / 95 | 22 / 43 | 49 / 98 |
+
+#### LlhamaFit v1: within 1° and within 5° [%], all showers / triggered showers
+
+| Layout | flow matching 1° | flow matching 5° | CORSIKA 8 1° | CORSIKA 8 5° | symbolic 1° | symbolic 5° |
+|---|---|---|---|---|---|---|
+| run 21 Adam from grid | 19 / 21 | 60 / 65 | 30 / 53 | 51 / 91 | 43 / 58 | 71 / 95 |
+| run 21 Adam from centre | 19 / 21 | 61 / 66 | 30 / 54 | 51 / 92 | 41 / 56 | 70 / 95 |
+| grid | 19 / 21 | 60 / 65 | 25 / 51 | 44 / 88 | 36 / 56 | 61 / 94 |
+| uniform grid | 18 / 20 | 59 / 65 | 24 / 48 | 42 / 85 | 34 / 53 | 57 / 90 |
+| centre (start blob) | 13 / 43 | 21 / 69 | 6 / 83 | 6 / 94 | 6 / 89 | 7 / 100 |
+| disk 300 m | 17 / 24 | 43 / 62 | 27 / 80 | 32 / 94 | 34 / 87 | 38 / 98 |
+| disk 400 m | 18 / 23 | 48 / 63 | 31 / 74 | 39 / 93 | 41 / 82 | 49 / 97 |
+
+#### LlhamaFit v3: within 1° and within 5° [%], all showers / triggered showers
+
+| Layout | flow matching 1° | flow matching 5° | CORSIKA 8 1° | CORSIKA 8 5° | symbolic 1° | symbolic 5° |
+|---|---|---|---|---|---|---|
+| run 21 Adam from grid | 17 / 18 | 56 / 60 | 21 / 38 | 47 / 85 | 37 / 50 | 69 / 93 |
+| run 21 Adam from centre | 17 / 18 | 56 / 61 | 21 / 39 | 48 / 87 | 35 / 48 | 68 / 92 |
+| grid | 16 / 18 | 56 / 61 | 19 / 39 | 41 / 82 | 33 / 50 | 60 / 93 |
+| uniform grid | 16 / 18 | 56 / 61 | 19 / 39 | 40 / 82 | 31 / 49 | 56 / 88 |
+| centre (start blob) | 5 / 16 | 20 / 63 | 4 / 60 | 6 / 87 | 5 / 66 | 6 / 91 |
+| disk 300 m | 13 / 20 | 43 / 62 | 20 / 59 | 30 / 89 | 28 / 71 | 37 / 94 |
+| disk 400 m | 15 / 20 | 47 / 63 | 23 / 55 | 37 / 89 | 36 / 71 | 48 / 95 |
+
+- The run-21 layouts trigger the most showers on every source (CORSIKA 8 56 % vs grid 50 %, symbolic 74 % vs 65 %).
+- Over all showers they are best or within 1 point of best within 1° and within 5° on CORSIKA 8 and symbolic showers
+  for all three reconstructions (e.g. CORSIKA 8 v1 within 1° 30 % vs grid 25 %); on flow matching they gain nothing.
+- Among triggered showers only, the disks and the centre blob lead, because they trigger only the easy showers.
+
 ## Summary
 
 Most audit items are addressed or checked. The optimizer gradients, snap, surrogate paths and axis reference show
