@@ -113,3 +113,41 @@ files in `tmp_rings/symscore/`. Cost: draws 10 x 15 min (serial_requeue), scorin
 | Adam Trig5 P grid | 92 | 51 | 67 |
 | Adam Trig5 step centre | 92 | 53 | 70 |
 | Adam Trig5 step grid | 92 | 52 | 69 |
+
+## Run 21: Adam Trig. 5° P optimized on symbolic showers (30 Nov, stopped at step 375)
+
+Run 20 (Malata) with the Step-0 corpus redrawn by the symbolic model at the same 464,024 primaries
+(`detector_optimization_v6/21_malata_symbolic`; inputs, DeepSets recon and `ugrid.pt` are links to run 20). Chain:
+`slurm/run21sym_submit.sh` (guard `slurm/run21sym_guard.sh`), paper settings of the r20 Trig. 5° P block.
+
+- **Corpus**: 400 draw tasks on serial_requeue (8 CPUs). 65 tasks timed out at 1 h / 55 GB (slowest completed
+  59:42, peak 52 GB) and were rerun with 3 h / 64 GB. Merge 23 min, row checks against run 20 passed; 225 GB.
+- **Kernel widths**: 3 species, done (longest 4.5 h).
+- **Optimization**: grid and centre, steps 0-325 on gpu_requeue (preempted), resumed from the step-325 checkpoint on
+  gpu_test (A100 3g.20gb, 64 GB) to step 375, then stopped. On the small GPU the scoring chunk fell to 104; about
+  48 steps per 50 min. Non-finite gradients from step 1 (nan-guard skips: 183 grid / 171 centre before the
+  preemption, ~25 each after), not caused by the GPU change; not checked against run 20 (logs gone).
+- **Utility on the optimizer's scoring set** (run 21, not comparable in value to run 20):
+
+| Start | run 21 start → step 375 | run 20 (FM) start → final |
+|---|---|---|
+| grid | 21.50 → 23.12 | 26.82 → 27.05 |
+| centre | 3.72 → 23.06 | 10.19 → 27.05 |
+
+- **Layouts**: both spread over the whole slope (no ring); start vs step 375 in
+  `tmp_rings/symscore/layouts/run21_start_vs_now.png` (`plot.py` there).
+- **Scores on the 5k symbolic held-out showers** (DeepSets of run 20, triggered showers; files
+  `tmp_rings/symscore/r21/`):
+
+| Layout | within 1° | within 5° | Trig. 5° P utility |
+|---|---|---|---|
+| run 21 Adam from grid (step 375) | 37 % | 98 % | 0.802 |
+| run 21 Adam from centre (step 375) | pending | pending | pending |
+| run 20 Adam Trig5 P grid (FM) | 35 % | 98 % | 0.757 |
+| run 20 Adam Trig5 P centre (FM) | 36 % | 98 % | 0.757 |
+| grid | 39 % | 98 % | 0.744 |
+| ugrid | 38 % | 98 % | 0.740 |
+| disk_r400 | 43 % | 98 % | 0.535 |
+
+Optimizing on symbolic showers raises the Trig. 5° P utility on symbolic showers by 0.045 over the flow-matching
+optimized layouts, mostly through triggering; within 1° is not better (disk 400 m leads within 1° but triggers least).
