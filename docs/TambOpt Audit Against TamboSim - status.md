@@ -307,7 +307,8 @@ symbolic-score, `docs/symbolic-score-test.md`, `scripts/paper2/r21_table.py`.
 **Verdict: optimizing on symbolic showers does not change the best layouts.** As on flow matching, both starts end in
 an even spread over the whole slope (grid-like, no ring). The symbolic showers reconstruct the easy, compact-footprint
 showers better (disks and centre lead among triggered showers), but over all showers coverage still dominates: the
-layouts that trigger the most showers (run 21, grid, ugrid) lead on every source and reconstruction.
+layouts that trigger the most showers (run 21, grid, ugrid) lead on every source and reconstruction (one exception within 1 point: CORSIKA 8, LlhamaFit v1, within 1°, disk 400 m
+31 % vs run 21 30 %).
 
 ## Summary
 
