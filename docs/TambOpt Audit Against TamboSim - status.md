@@ -310,6 +310,33 @@ showers better (disks and centre lead among triggered showers), but over all sho
 layouts that trigger the most showers (run 21, grid, ugrid) lead on every source and reconstruction (one exception within 1 point: CORSIKA 8, LlhamaFit v1, within 1°, disk 400 m
 31 % vs run 21 30 %).
 
+## Background: site altitude and air-shower background (checked 30 Nov)
+
+Reviewer comment: the single-muon and electron rates given are valid at 4,700 m (the Malata altitude and the
+scaling law were not known), and the irreducible background more likely comes from energetic proton-induced
+extensive air showers than from single random muons; a model for these should be taken, and its discrimination and
+effect on the utility studied.
+
+- **Malata altitude**: the detector region lies at **~2.7-3.7 km a.s.l. (median ~3.1 km)**, 15.58° S, 71.97° W:
+  ENU Up 2,748-3,712 m (`modules/constants.py`); 2,733-3,754 m (median 3,139 m) for the 266 detector faces on the
+  mesh (`20_malata_showerframe/inputs/malata.h5`, 6,371 km sphere). That is 1-2 km below the 4,700 m of the rates.
+- **Rate at the site: partly addressed.** The background is bracketed, not pinned to the site:
+  - upper bound: the paper-2 default, 1,826 /m^2/s (SWGO's all-particle rate at ~4.8 km), stated as conservative in
+    paper 2 (24 Nov);
+  - lower bound: the cosmic-muon rate at 3-4 km, 400 /m^2/s, matching Malata's altitude (rescoring 23 Nov,
+    `docs/background_rate_muon_rescore.md`). 1 us: accuracy loss roughly halves; 10 us: layouts keep 15-19 % within
+    1° instead of ~3 %; layout ranking unchanged, no re-optimization needed.
+  - **Open**: no altitude scaling in the code; the muon energy spectrum is the sea-level one; the all-charged rate at
+    Malata (~700-1,000 /m^2/s, rough) lies between the two bounds.
+- **Proton-induced air showers: not addressed (Open).** The background is only uncorrelated random particles (Poisson
+  in the readout window, kNN 2-of-3 gate; `modules/optimize/background.py`). No proton showers are simulated, there is
+  no signal/background discrimination, and the utility has no background term. Needed:
+  - a proton air-shower sample at Malata (CORSIKA 8, or a flow-matching model trained on it) with a cosmic-ray flux
+    model (e.g. GSF, H3a) for the rates;
+  - a discriminator: up-going, near-horizontal tau showers from the mountain vs down-going cosmic-ray showers (mainly a
+    direction and timing cut; also muon content);
+  - a utility term for the background passing the cut (e.g. signal efficiency at a fixed false-trigger rate).
+
 ## Summary
 
 Most audit items are addressed or checked. The optimizer gradients, snap, surrogate paths and axis reference show
