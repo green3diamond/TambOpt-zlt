@@ -142,7 +142,7 @@ Run 20 (Malata) with the Step-0 corpus redrawn by the symbolic model at the same
 | Layout | within 1° | within 5° | Trig. 5° P utility |
 |---|---|---|---|
 | run 21 Adam from grid (step 375) | 37 % | 98 % | 0.802 |
-| run 21 Adam from centre (step 375) | pending | pending | pending |
+| run 21 Adam from centre (step 375) | 38 % | 98 % | 0.799 |
 | run 20 Adam Trig5 P grid (FM) | 35 % | 98 % | 0.757 |
 | run 20 Adam Trig5 P centre (FM) | 36 % | 98 % | 0.757 |
 | grid | 39 % | 98 % | 0.744 |
