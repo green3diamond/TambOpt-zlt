@@ -123,6 +123,37 @@ MODES = {
                        TRIG_WIDTH=0.25, TRIG_QREF=5.0),
 }
 
+# Structure-seeking ("significance") utility, scoring only (branch sig-utility). Per shower: trigger probability rb and
+# SWGO's pointing reward q = d / sqrt(a^2 + d^2) (swgolo148.cpp ComputeUtilityPR), a the angular error [deg]. Per energy
+# bin (3 equal bins in log10 E over the run's range): S = sum(rb q) / sum(rb)^alpha / n^(1 - alpha); alpha = 0 is the
+# mean over all showers (coverage-dominated, as swgo_trigger), alpha = 1 the mean quality of the triggered showers
+# (SWGO's U_PR), alpha = 0.5 significance-like. sig_a<alpha>_d<d> = geometric mean of S over the bins; _b<i> the bins.
+SIG_ALPHA, SIG_DELTA = (0.0, 0.25, 0.5, 1.0), (0.5, 1.0)
+LOG_E = torch.log10(O.primary_to_physical_labels(prim)[0]).cpu().numpy()
+SIG_EDGES = np.linspace(C.LOG_E_MIN, C.LOG_E_MAX, 4)
+SIG_BIN = np.clip(np.digitize(LOG_E, SIG_EDGES[1:-1]), 0, 2)
+if os.environ.get("LOGE_OUT"):                           # per-shower log10 E (same order as the hit dumps), for sig_ps_table.py
+    np.save(os.environ["LOGE_OUT"], LOG_E)
+print("[sig] log10 E bins", np.round(SIG_EDGES, 2).tolist(), "showers per bin", np.bincount(SIG_BIN, minlength=3).tolist(),
+      flush=True)
+
+
+def sig_scores(a, rb, le):
+    o = {f"sig_n_b{i}": float((SIG_BIN == i).sum()) for i in range(3)}
+    for d in SIG_DELTA:
+        q = d / np.sqrt(a.astype(np.float64) ** 2 + d * d)
+        for al in SIG_ALPHA:
+            S = []
+            for i in range(3):
+                m = SIG_BIN == i
+                n, G, T = m.sum(), float((rb[m] * q[m]).sum()), float(rb[m].sum())
+                S.append(G / max(T, 1e-9) ** al / n ** (1.0 - al) if n else float("nan"))
+            k = f"sig_a{al:g}_d{d:g}"
+            o[k] = float(np.exp(np.mean(np.log(np.maximum(S, 1e-12)))))
+            o.update({f"{k}_b{i}": S[i] for i in range(3)})
+    return o
+
+
 res = json.load(open(out_path)) if os.path.exists(out_path) else {}
 # BG_NS > 0: cosmic background in one readout window (Stage 4's NoisyGated, t_fallback 27.7 us) and the kNN 2-of-3 gate;
 # the trigger utilities then count only read-out detectors (TRIG_GATED). Background seeded per layout (same draws for
@@ -154,8 +185,10 @@ if REF:
     _R = torch.load(REF, map_location="cpu", weights_only=False)
     xr = torch.as_tensor(_R["x"]).float().to(dev); yr = torch.as_tensor(_R["y"]).float().to(dev)
     print(f"triggered selection AND reference layout {REF}", flush=True)
+print(f"time model {S4.TIMING.MODEL}" + (f" (noise x{S4.TIMING.NOISE:g}, jitter {S4.TIMING.JITTER_NS:g} ns)"
+                                           if S4.TIMING.enabled() else " (kernel default: plane front)"), flush=True)
 for name, path in pairs:
-    if name in res:
+    if name in res or (RECO == "dump" and os.path.exists(f"{HITS_DIR}/{name}.pt")):
         continue
     L = torch.load(path, map_location="cpu", weights_only=False)
     x = torch.as_tensor(L["x"]).float().to(dev); y = torch.as_tensor(L["y"]).float().to(dev)
@@ -163,6 +196,8 @@ for name, path in pairs:
     a_all, e_all, det_all, trig_all, cnt_all = [], [], [], [], []
     dump = {k: [] for k in ("t", "n", "hit", "dtrue")}
     gen = torch.Generator(device=dev); gen.manual_seed(20261107)
+    if S4.TIMING.enabled():                               # time model: the same noise draws for every layout
+        S4.TIMING.reseed(1)
     with torch.no_grad():
         for lo in range(0, N, CH):
             hi = min(lo + CH, N)
@@ -253,6 +288,7 @@ for name, path in pairs:
     r.update(n_det=int(dm.sum()), med_det=float(np.median(ad)) if len(ad) else float("nan"),
              **{f"w{t:g}_det": float(np.mean(ad < t)) if len(ad) else float("nan") for t in (1, 2.5, 5)})
     r.update({k: float("nan") for k in acc} if RECO else acc)
+    r.update(sig_scores(a, torch.cat(trig_all).numpy(), LOG_E))
     res[name] = r
     json.dump(res, open(out_path, "w"), indent=1)
     print(f"[{name}] " + " ".join(f"{k}={v:.4g}" for k, v in r.items() if k != "path"), flush=True)

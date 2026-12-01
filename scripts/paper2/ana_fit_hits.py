@@ -3,6 +3,11 @@ metrics as score_all.py RECO=v1|v2|v3, without the kernel pass. TAMBOPT_ANA_MODE
 (modules/optimize/analytic_reco.py); llhama uses the per-shower local plane (mean terrain normal of the hit detectors).
 
     TAMBOPT_ANA_MODEL=llhama python scripts/paper2/ana_fit_hits.py <out.json> <v1|v2|v3> <hits.pt> ... [--batch 32]
+
+--ps <dir>: also save per shower <dir>/<name>.npz (a [deg], 180 = no fit; ok = >= 3 hits; trig = expected trigger
+probability; nhit), read by sig_ps_table.py.
+--poisson <seed>: hits from Poisson counts n ~ Poisson(mu) (hit = n >= 1 and a time) instead of mu >= 1; the
+triggered selection is then >= 3 such hits. The dumped times keep the noise of the expected count.
 """
 import argparse, json, os, sys
 import numpy as np, torch
@@ -11,6 +16,7 @@ from modules.optimize import analytic_reco as AR  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("out"); ap.add_argument("version", choices=list(AR.RUNS)); ap.add_argument("hits", nargs="+")
+ap.add_argument("--ps", default=""); ap.add_argument("--poisson", type=int, default=None)
 ap.add_argument("--batch", type=int, default=32)          # score_all.py's CH: L-BFGS shares its line search per batch
 args = ap.parse_args()
 torch.set_num_threads(int(os.environ.get("SLURM_CPUS_PER_TASK", "4")))
@@ -21,6 +27,11 @@ for f in args.hits:
         continue
     H = torch.load(f, map_location="cpu", weights_only=False)
     N = H["t"].shape[0]
+    if args.poisson is not None:
+        g = torch.Generator().manual_seed(args.poisson)
+        H["n"] = torch.poisson(H["n"].clamp(min=0).double(), generator=g).to(H["n"].dtype)
+        H["hit"] = (H["n"] >= 1) & (H["t"] > 0)
+        H["cnt"] = H["hit"].sum(1) >= 3
     a_all = []
     for lo in range(0, N, args.batch):
         hi = min(lo + args.batch, N)
@@ -31,6 +42,10 @@ for f in args.hits:
         a = torch.rad2deg(torch.arccos((rr["dir"] * H["dtrue"][lo:hi]).sum(-1).clamp(-1, 1)))
         a_all.append(torch.where(rr["valid"], a, torch.full_like(a, 180.0)))
     a = torch.cat(a_all).numpy()
+    if args.ps:
+        os.makedirs(args.ps, exist_ok=True)
+        np.savez(f"{args.ps}/{name}.npz", a=a.astype(np.float32), ok=(H["hit"].sum(1) >= 3).numpy(),
+                 trig=H["trig"].numpy().astype(np.float32), nhit=H["hit"].sum(1).numpy().astype(np.int16))
     r = dict(path=H["path"], n=int(N), model=AR.MODEL, reco=args.version, batch=args.batch, med=float(np.median(a)),
              det=float(H["det"].float().mean()), trig=float(H["trig"].mean()),
              **{f"w{t:g}": float(np.mean(a < t)) for t in (1, 2.5, 5)})
