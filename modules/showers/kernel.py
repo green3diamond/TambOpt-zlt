@@ -61,6 +61,13 @@ import torch
 from ..constants import HIT_DEPOSIT_MIN, KERNEL_INTERP_MAX
 
 C_LIGHT = 299_792_458.0      # m/s, for carrying point times between planes (t_interp)
+# TAMBOPT_KERNEL_NEAREST=1 (test, branch nearest-point): every detector reads ONE point per species, the one with the
+# largest kernel weight (spatial x plane): E = that point's deposit alone, and the time model's lag is that point's
+# lag (group mean = its lag, variance 0). No sum or average over neighbouring points.
+NEAREST = os.environ.get("TAMBOPT_KERNEL_NEAREST", "0") == "1"
+# TAMBOPT_KERNEL_NEAREST_W1=1 (with NEAREST): the nearest point's energy is taken with weight 1 (its full cell energy,
+# no Gaussian or plane factor) when the detector lies within the point's width h of its ring radius, else 0.
+NEAREST_W1 = os.environ.get("TAMBOPT_KERNEL_NEAREST_W1", "0") == "1"
 LAG_MIN_NS = 0.1             # floor of a point's lag behind the plane front (log-lag moments)
 LAG_EDGES_NS = torch.logspace(math.log10(LAG_MIN_NS), math.log10(3000.0), 65)   # lag CDF grid (TAMBOPT_TIME_MODEL=edge)
 
@@ -220,6 +227,14 @@ def GetCounts_planeaware(
     # effective ~628 m^2, not a density and not a particle count (module docstring).
     energy_kernel = point_e.unsqueeze(2) * spatial * plane_w        # (B, P, n_det)
     local_intensity = energy_kernel.sum(dim=1)                      # (B, n_det)
+    if NEAREST:
+        near = (spatial * plane_w * (point_e > 0).unsqueeze(2).to(spatial.dtype)).argmax(dim=1, keepdim=True)   # (B, 1, n_det)
+        e_near = energy_kernel.gather(1, near)
+        if NEAREST_W1:
+            inside = (dr.gather(1, near).abs() <= bandwidth.unsqueeze(2).expand_as(dr).gather(1, near)).to(e_near.dtype)
+            e_near = point_e.unsqueeze(2).expand_as(energy_kernel).gather(1, near) * inside
+        energy_kernel = torch.zeros_like(energy_kernel).scatter(1, near, e_near)
+        local_intensity = energy_kernel.sum(dim=1)
 
     # Leading edge: the earliest point whose deposit clears the threshold. Padding rows carry
     # energy 0, so they never clear it. Times are carried along the axis at c to the detector's
@@ -239,6 +254,8 @@ def GetCounts_planeaware(
         # kernel weight only (each point of the group read here counts by its spatial x plane weight, not its
         # energy): linear mean and variance of the lag [ns], the group mean of TAMBOPT_TIME_MODEL=mean
         gw = spatial * plane_w * (point_e > 0).unsqueeze(2).to(spatial.dtype)                 # (B, P, n_det)
+        if NEAREST:
+            gw = torch.zeros_like(gw).scatter(1, near, gw.gather(1, near))
         gsum = gw.sum(1).clamp(min=1e-30)
         lg = lag_ns.unsqueeze(2)
         mean = (gw * lg).sum(1) / gsum

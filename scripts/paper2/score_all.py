@@ -192,6 +192,8 @@ if REF:
     _R = torch.load(REF, map_location="cpu", weights_only=False)
     xr = torch.as_tensor(_R["x"]).float().to(dev); yr = torch.as_tensor(_R["y"]).float().to(dev)
     print(f"triggered selection AND reference layout {REF}", flush=True)
+from modules.showers import kernel as _K
+print("kernel: " + (("NEAREST point only" + (", energy with weight 1 inside its width" if _K.NEAREST_W1 else ", energy x kernel weight")) if _K.NEAREST else "default (sum over points)"), flush=True)
 print(f"time model {S4.TIMING.MODEL}" + (f" (noise x{S4.TIMING.NOISE:g}, jitter {S4.TIMING.JITTER_NS:g} ns)"
                                            if S4.TIMING.enabled() else " (kernel default: plane front)"), flush=True)
 for name, path in pairs:
