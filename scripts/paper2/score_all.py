@@ -300,6 +300,10 @@ for name, path in pairs:
              **{f"w{t:g}_det": float(np.mean(ad < t)) if len(ad) else float("nan") for t in (1, 2.5, 5)})
     r.update({k: float("nan") for k in acc} if RECO else acc)
     r.update(sig_scores(a, torch.cat(trig_all).numpy(), LOG_E))
+    if os.environ.get("PS_DIR"):                          # per shower, as ana_fit_hits.py --ps (for sig_ps_table.py):
+        os.makedirs(os.environ["PS_DIR"], exist_ok=True)  # a = 180 for showers that are not triggered (< 3 hits)
+        np.savez(f"{os.environ['PS_DIR']}/{name}.npz", a=np.where(cm, a, 180.0).astype(np.float32), ok=cm,
+                 trig=torch.cat(trig_all).numpy().astype(np.float32), a_raw=a.astype(np.float32))
     res[name] = r
     json.dump(res, open(out_path, "w"), indent=1)
     print(f"[{name}] " + " ".join(f"{k}={v:.4g}" for k, v in r.items() if k != "path"), flush=True)
