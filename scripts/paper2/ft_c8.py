@@ -90,6 +90,48 @@ def inputs(idx, xy):
 
 
 VAL_LAYOUTS = [layout(np.random.default_rng(1000 + i)) for i in range(8)]   # fixed validation layouts
+if os.environ.get("FT_CACHE"):
+    # FT_CACHE=<file.pt>: no training; store the kernel outputs for scripts/paper2/recon_variants.py and exit.
+    # FT_CACHE_PASSES (4) passes over the training showers, each batch of B on one random layout (seed FT_CACHE_SEED);
+    # FT_CACHE_VAL=1 also stores the validation showers on the 8 fixed layouts. Per row (shower x layout): xy, z
+    # (detector height), nrm (terrain normal), E, T (as the recon sees them), mu (expected particles), rho (true
+    # distance from the shower axis, diagnostics only), target (dir, log E), shower (index in the training file).
+    from modules.data.dataset_builder import detectors_in_frames
+    crng = np.random.default_rng(int(os.environ.get("FT_CACHE_SEED", "0")))
+
+    @torch.no_grad()
+    def rows(idx, xy):
+        fr = frames[idx].to(dev)
+        kern = S4.BatchKernel([c[idx].to(dev, non_blocking=True) for c in clouds], [None] * len(clouds), surface,
+                              differentiable=False, frames=fr)
+        n = len(idx); xyb = xy[None].expand(n, -1, -1)
+        out = kern(prim[idx].to(dev), xyb)
+        e, nn_ = xy[:, 0], xy[:, 1]; h = 5.0
+        dE = (surface(nn_, e + h) - surface(nn_, e - h)) / (2 * h); dN = (surface(nn_ + h, e) - surface(nn_ - h, e)) / (2 * h)
+        nrm = torch.nn.functional.normalize(torch.stack([-dE, -dN, torch.ones_like(dE)], -1), dim=-1)
+        rho = detectors_in_frames(e, nn_, surface, fr)[0].float()
+        return dict(xy=xyb.cpu().clone(), z=surface(nn_, e)[None].expand(n, -1).cpu().clone(),
+                    nrm=nrm[None].expand(n, -1, -1).cpu().clone(), E=out[..., 0].cpu(), T=out[..., 1].cpu(),
+                    mu=kern.mu.float().cpu(), rho=rho.cpu(), target=target[idx].clone(), shower=keep[idx].clone())
+
+    def cat(parts):
+        return {k: torch.cat([p[k] for p in parts]) for k in parts[0]}
+    t1 = time.time(); val = None
+    if os.environ.get("FT_CACHE_VAL", "0") == "1":
+        val = cat([dict(rows(val_idx[lo:lo + B], xy), layout=torch.full((len(val_idx[lo:lo + B]),), li))
+                   for li, xy in enumerate(VAL_LAYOUTS) for lo in range(0, len(val_idx), B)])
+        print(f"[cache] val {len(val['shower'])} rows  {time.time() - t1:.0f}s", flush=True)
+    parts = []
+    for ps in range(int(os.environ.get("FT_CACHE_PASSES", "4"))):
+        order = tr_idx[torch.as_tensor(crng.permutation(len(tr_idx)))]
+        for lo in range(0, len(order), B):
+            parts.append(rows(order[lo:lo + B].sort().values, layout(crng)))
+        print(f"[cache] pass {ps + 1}: {sum(len(p['shower']) for p in parts)} rows  {time.time() - t1:.0f}s", flush=True)
+    from modules.showers import kernel as _K
+    torch.save(dict(train=cat(parts), val=val, meta=dict(nearest=_K.NEAREST, nearest_w1=_K.NEAREST_W1,
+               time_model=S4.TIMING.MODEL, time_noise=S4.TIMING.NOISE, n_showers=N, seed=int(os.environ.get("FT_CACHE_SEED", "0")))),
+               os.environ["FT_CACHE"])
+    print(f"[cache] -> {os.environ['FT_CACHE']}", flush=True); sys.exit(0)
 START = os.environ.get("FT_START", C.RECON_FOLDER + "_deepsets")   # recon to start from (default: the run's recon)
 _, recon = load_models(dev, recon_dir=START, with_fnn=False)
 src = torch.load(os.path.join(START, "recon.pt"), map_location="cpu", weights_only=False)
