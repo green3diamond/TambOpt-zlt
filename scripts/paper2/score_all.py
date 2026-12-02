@@ -203,7 +203,7 @@ for name, path in pairs:
     x = torch.as_tensor(L["x"]).float().to(dev); y = torch.as_tensor(L["y"]).float().to(dev)
     acc = {k: 0.0 for k in MODES}
     a_all, e_all, det_all, trig_all, cnt_all = [], [], [], [], []
-    dump = {k: [] for k in ("t", "n", "hit", "dtrue")}
+    dump = {k: [] for k in ("t", "n", "hit", "dtrue", "E")}       # E: the recon's energy channel (log1p)
     gen = torch.Generator(device=dev); gen.manual_seed(20261107)
     if S4.TIMING.enabled():                               # time model: the same noise draws for every layout
         S4.TIMING.reseed(1)
@@ -246,7 +246,7 @@ for name, path in pairs:
                     npl = AR.local_plane_normal(nrm[None].expand(hi - lo, -1, -1), hit)
                 dtrue = torch.nn.functional.normalize(p[:, :3], dim=-1)
                 if RECO == "dump":
-                    for k, v in (("t", t_us), ("n", cnt), ("hit", hit), ("dtrue", dtrue)):
+                    for k, v in (("t", t_us), ("n", cnt), ("hit", hit), ("dtrue", dtrue), ("E", out[..., 0])):
                         dump[k].append(v.cpu())
                     det_all.append(((torch.expm1(out[..., 0]) > 1).sum(1) >= 3).cpu())
                     trig_all.append(trigger_prob(mu, 3).cpu())

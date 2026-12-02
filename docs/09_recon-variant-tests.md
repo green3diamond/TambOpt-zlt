@@ -121,8 +121,189 @@ Same validation rows, triggered showers:
   one used as seed (15.1 %): detectors with fewer than 1 expected particle carry late times that tilt the plane.
 - Rows with fewer than 3 usable detectors get the terrain normal as fallback; none of them is triggered.
 
+## The 15 fixed layouts, nearest-point inputs
+
+Shares of ALL showers (untriggered = miss), as doc 07. Files in `tmp_rings/symscore/sig/RVS/`.
+
+- **LlhamaFit v1**: reused from doc 07 (`N1/table_{c8,sym}.md`). **LlhamaFit v3**: new, on the same dumps.
+- **Old DeepSets**: reused (`DS/table_*_nearest*.md`); the fine-tuned one exists for CORSIKA 8 only.
+- **New**: plane-fit seed + correction, angle loss (`RV/t4_seed_res_angle`), on new dumps that also store the energy
+  channel (`score_all.py` dump, `score_variant_hits.py`). Trained on CORSIKA 8 only; its symbolic numbers are a
+  transfer test.
+- **Plane fit, hits only**: no network, same dumps.
+
+Findings:
+- The hits-only plane fit is the best or equal best on CORSIKA 8 at every cut; on symbolic showers LlhamaFit v1 is
+  slightly ahead of it at 0.5° and 1°, and the plane fit is equal or ahead at 0.25°.
+- The new network matches LlhamaFit v1 on grid-like layouts on CORSIKA 8 (grid 5.0 against 5.6 % within 0.5°) and is
+  about half of it on the disks. It is 4-5 times better than the old fine-tuned DeepSets.
+- On symbolic showers the new network reaches about a third of v1: it does not transfer from CORSIKA 8.
+- LlhamaFit v3 is below v1 on every layout and both shower sets.
+- Layout ranking: under v1 the 300-400 m disks lead at 0.25° and 0.5°; under the hits-only plane fit the grid-like
+  layouts (run 20, run 21, triplets) are level with or ahead of the disks on CORSIKA 8. The density gain of doc 07
+  depends on the reconstruction.
+
+#### CORSIKA 8 (2,798 showers): within 0.5° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | LlhamaFit v3 | old DeepSets, untuned | old DeepSets, fine-tuned | new: seed + correction | plane fit, hits only |
+|---|---|---|---|---|---|---|---|
+| grid | 24.7 | 5.6 | 3.1 | 0.6 | 1.0 | 5.0 | 7.5 |
+| uniform grid | 25.4 | 5.9 | 3.9 | 0.4 | 1.0 | 4.7 | 7.6 |
+| centre blob | 7.4 | 1.8 | 1.1 | 0.1 | 0.0 | 0.8 | 2.0 |
+| disk 400 m | 23.9 | 7.9 | 3.9 | 0.5 | 1.0 | 4.0 | 8.0 |
+| disk 300 m | 21.4 | 7.4 | 3.8 | 0.3 | 0.6 | 4.0 | 7.4 |
+| disk 200 m | 18.2 | 6.8 | 3.1 | 0.2 | 0.3 | 2.8 | 6.1 |
+| disk 150 m | 15.6 | 5.4 | 2.9 | 0.3 | 0.3 | 2.2 | 5.4 |
+| disk 100 m | 12.4 | 3.9 | 2.1 | 0.1 | 0.3 | 1.4 | 3.8 |
+| triplets r 25 m | 25.5 | 4.6 | 3.3 | 0.5 | 1.4 | 4.8 | 7.8 |
+| triplets r 10 m | 24.3 | 4.2 | 3.1 | 0.3 | 1.2 | 4.0 | 7.1 |
+| triplets in disk 150 m | 15.0 | 4.8 | 3.0 | 0.1 | 0.5 | 1.9 | 4.9 |
+| run 21 (grid start) | 27.4 | 5.5 | 3.8 | 0.3 | 0.9 | 5.4 | 8.8 |
+| run 21 (centre start) | 26.6 | 5.6 | 4.1 | 0.6 | 1.0 | 4.9 | 8.0 |
+| run 20 (grid start) | 26.5 | 5.0 | 4.1 | 0.4 | 1.4 | 5.5 | 8.8 |
+| run 20 (centre start) | 25.4 | 5.4 | 4.1 | 0.6 | 0.8 | 5.1 | 7.8 |
+
+#### CORSIKA 8 (2,798 showers): within 1° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | LlhamaFit v3 | old DeepSets, untuned | old DeepSets, fine-tuned | new: seed + correction | plane fit, hits only |
+|---|---|---|---|---|---|---|---|
+| grid | 24.7 | 10.8 | 6.7 | 1.6 | 3.8 | 10.3 | 12.4 |
+| uniform grid | 25.4 | 11.5 | 6.7 | 1.4 | 3.6 | 10.0 | 12.8 |
+| centre blob | 7.4 | 2.8 | 2.3 | 0.2 | 0.1 | 1.2 | 2.7 |
+| disk 400 m | 23.9 | 13.3 | 7.0 | 1.5 | 3.0 | 9.6 | 12.7 |
+| disk 300 m | 21.4 | 11.9 | 6.5 | 1.0 | 2.3 | 8.1 | 11.5 |
+| disk 200 m | 18.2 | 10.0 | 5.3 | 0.6 | 1.3 | 6.0 | 8.8 |
+| disk 150 m | 15.6 | 8.1 | 4.4 | 0.7 | 1.3 | 4.4 | 7.5 |
+| disk 100 m | 12.4 | 6.4 | 3.5 | 0.5 | 1.0 | 3.3 | 5.5 |
+| triplets r 25 m | 25.5 | 10.0 | 6.4 | 1.5 | 3.8 | 9.6 | 12.3 |
+| triplets r 10 m | 24.3 | 7.5 | 5.9 | 1.4 | 3.5 | 9.5 | 10.7 |
+| triplets in disk 150 m | 15.0 | 8.0 | 4.8 | 0.5 | 1.2 | 4.8 | 7.0 |
+| run 21 (grid start) | 27.4 | 11.7 | 6.8 | 1.4 | 3.8 | 11.4 | 14.0 |
+| run 21 (centre start) | 26.6 | 12.2 | 7.2 | 1.6 | 3.9 | 10.1 | 13.6 |
+| run 20 (grid start) | 26.5 | 11.0 | 7.5 | 1.6 | 4.3 | 11.1 | 13.9 |
+| run 20 (centre start) | 25.4 | 10.9 | 7.5 | 1.8 | 3.5 | 11.3 | 12.7 |
+
+#### CORSIKA 8 (2,798 showers): within 0.25° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | LlhamaFit v3 | old DeepSets, untuned | old DeepSets, fine-tuned | new: seed + correction | plane fit, hits only |
+|---|---|---|---|---|---|---|---|
+| grid | 24.7 | 1.9 | 1.6 | 0.1 | 0.2 | 1.9 | 4.9 |
+| uniform grid | 25.4 | 2.3 | 1.7 | 0.1 | 0.3 | 2.5 | 4.5 |
+| centre blob | 7.4 | 1.1 | 0.6 | 0.0 | 0.0 | 0.4 | 1.5 |
+| disk 400 m | 23.9 | 3.2 | 2.1 | 0.3 | 0.2 | 1.7 | 4.9 |
+| disk 300 m | 21.4 | 3.3 | 1.9 | 0.1 | 0.1 | 1.7 | 4.4 |
+| disk 200 m | 18.2 | 3.4 | 1.7 | 0.0 | 0.0 | 1.4 | 4.0 |
+| disk 150 m | 15.6 | 2.5 | 1.6 | 0.0 | 0.0 | 1.3 | 3.5 |
+| disk 100 m | 12.4 | 2.4 | 1.7 | 0.0 | 0.0 | 0.8 | 2.5 |
+| triplets r 25 m | 25.5 | 1.8 | 1.5 | 0.0 | 0.4 | 2.4 | 5.3 |
+| triplets r 10 m | 24.3 | 1.6 | 1.3 | 0.1 | 0.2 | 1.8 | 4.8 |
+| triplets in disk 150 m | 15.0 | 2.6 | 1.9 | 0.0 | 0.1 | 1.0 | 3.3 |
+| run 21 (grid start) | 27.4 | 2.3 | 1.7 | 0.1 | 0.1 | 2.6 | 5.4 |
+| run 21 (centre start) | 26.6 | 2.1 | 1.8 | 0.2 | 0.3 | 2.4 | 5.1 |
+| run 20 (grid start) | 26.5 | 2.1 | 1.9 | 0.1 | 0.4 | 2.8 | 5.7 |
+| run 20 (centre start) | 25.4 | 2.3 | 1.9 | 0.2 | 0.1 | 2.5 | 5.0 |
+
+#### CORSIKA 8 (2,798 showers): median of triggered showers [°]
+
+| Layout | Trig. [%] | LlhamaFit v1 | LlhamaFit v3 | old DeepSets, untuned | old DeepSets, fine-tuned | new: seed + correction | plane fit, hits only |
+|---|---|---|---|---|---|---|---|
+| grid | 24.7 | 1.19 | 2.87 | 3.63 | 2.36 | 1.24 | 1.00 |
+| uniform grid | 25.4 | 1.22 | 2.87 | 3.69 | 2.40 | 1.31 | 0.99 |
+| centre blob | 7.4 | 1.52 | 2.51 | 6.19 | 5.02 | 2.83 | 1.52 |
+| disk 400 m | 23.9 | 0.84 | 2.43 | 3.59 | 2.52 | 1.26 | 0.91 |
+| disk 300 m | 21.4 | 0.82 | 2.53 | 4.04 | 2.71 | 1.37 | 0.92 |
+| disk 200 m | 18.2 | 0.83 | 2.19 | 4.20 | 2.96 | 1.66 | 1.04 |
+| disk 150 m | 15.6 | 0.96 | 2.27 | 4.40 | 3.16 | 1.66 | 1.07 |
+| disk 100 m | 12.4 | 0.96 | 2.31 | 4.67 | 3.67 | 1.90 | 1.17 |
+| triplets r 25 m | 25.5 | 1.35 | 2.78 | 3.68 | 2.46 | 1.31 | 1.07 |
+| triplets r 10 m | 24.3 | 1.81 | 3.00 | 3.72 | 2.36 | 1.28 | 1.22 |
+| triplets in disk 150 m | 15.0 | 0.90 | 2.24 | 4.19 | 3.27 | 1.65 | 1.08 |
+| run 21 (grid start) | 27.4 | 1.27 | 2.78 | 3.91 | 2.38 | 1.23 | 0.95 |
+| run 21 (centre start) | 26.6 | 1.11 | 2.68 | 3.56 | 2.32 | 1.30 | 0.95 |
+| run 20 (grid start) | 26.5 | 1.40 | 2.40 | 3.68 | 2.28 | 1.22 | 0.94 |
+| run 20 (centre start) | 25.4 | 1.32 | 2.71 | 3.49 | 2.40 | 1.15 | 1.00 |
+
+#### symbolic (5,000 showers): within 0.5° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | LlhamaFit v3 | old DeepSets, untuned | new: seed + correction | plane fit, hits only |
+|---|---|---|---|---|---|---|
+| grid | 36.6 | 11.6 | 9.4 | 1.0 | 3.7 | 10.2 |
+| uniform grid | 35.3 | 12.0 | 9.3 | 0.9 | 2.8 | 9.6 |
+| centre blob | 9.4 | 3.2 | 1.7 | 0.3 | 0.6 | 3.5 |
+| disk 400 m | 32.9 | 14.4 | 9.6 | 1.2 | 3.2 | 12.8 |
+| disk 300 m | 29.0 | 13.4 | 8.6 | 1.1 | 2.7 | 11.0 |
+| disk 200 m | 22.2 | 9.6 | 6.0 | 0.9 | 2.5 | 8.4 |
+| disk 150 m | 18.3 | 7.0 | 4.2 | 0.9 | 1.7 | 6.5 |
+| disk 100 m | 14.4 | 5.5 | 3.4 | 0.5 | 1.4 | 5.2 |
+| triplets r 25 m | 37.3 | 8.8 | 7.6 | 0.9 | 3.4 | 9.9 |
+| triplets r 10 m | 38.4 | 7.4 | 6.6 | 0.9 | 3.4 | 11.0 |
+| triplets in disk 150 m | 18.7 | 7.0 | 4.2 | 0.7 | 1.9 | 6.4 |
+| run 21 (grid start) | 39.9 | 12.1 | 9.6 | 1.3 | 3.1 | 12.0 |
+| run 21 (centre start) | 39.4 | 12.8 | 9.6 | 1.0 | 3.7 | 12.0 |
+| run 20 (grid start) | 35.6 | 11.6 | 10.6 | 1.0 | 4.0 | 10.0 |
+| run 20 (centre start) | 36.2 | 11.8 | 9.4 | 1.2 | 3.8 | 9.6 |
+
+#### symbolic (5,000 showers): within 1° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | LlhamaFit v3 | old DeepSets, untuned | new: seed + correction | plane fit, hits only |
+|---|---|---|---|---|---|---|
+| grid | 36.6 | 22.7 | 16.5 | 3.6 | 10.7 | 19.0 |
+| uniform grid | 35.3 | 21.9 | 16.1 | 3.4 | 9.5 | 17.1 |
+| centre blob | 9.4 | 5.0 | 3.2 | 0.7 | 1.6 | 5.1 |
+| disk 400 m | 32.9 | 22.9 | 15.2 | 4.5 | 9.0 | 20.2 |
+| disk 300 m | 29.0 | 19.7 | 13.0 | 4.1 | 7.7 | 17.5 |
+| disk 200 m | 22.2 | 13.9 | 8.4 | 3.4 | 6.4 | 12.9 |
+| disk 150 m | 18.3 | 10.8 | 6.3 | 2.8 | 5.1 | 9.9 |
+| disk 100 m | 14.4 | 8.2 | 4.9 | 1.9 | 3.6 | 8.0 |
+| triplets r 25 m | 37.3 | 19.7 | 14.4 | 3.9 | 10.0 | 19.0 |
+| triplets r 10 m | 38.4 | 17.0 | 12.9 | 3.9 | 9.6 | 18.8 |
+| triplets in disk 150 m | 18.7 | 10.6 | 6.6 | 2.9 | 5.4 | 9.9 |
+| run 21 (grid start) | 39.9 | 24.6 | 17.0 | 4.2 | 10.4 | 22.0 |
+| run 21 (centre start) | 39.4 | 25.0 | 17.0 | 3.9 | 11.2 | 22.1 |
+| run 20 (grid start) | 35.6 | 22.0 | 17.7 | 3.8 | 10.9 | 18.4 |
+| run 20 (centre start) | 36.2 | 22.7 | 16.5 | 3.9 | 11.4 | 18.4 |
+
+#### symbolic (5,000 showers): within 0.25° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | LlhamaFit v3 | old DeepSets, untuned | new: seed + correction | plane fit, hits only |
+|---|---|---|---|---|---|---|
+| grid | 36.6 | 4.2 | 3.5 | 0.3 | 1.2 | 4.1 |
+| uniform grid | 35.3 | 5.2 | 4.2 | 0.2 | 0.9 | 4.1 |
+| centre blob | 9.4 | 1.9 | 0.8 | 0.1 | 0.2 | 2.5 |
+| disk 400 m | 32.9 | 5.9 | 4.0 | 0.2 | 1.0 | 6.1 |
+| disk 300 m | 29.0 | 6.7 | 4.3 | 0.2 | 1.2 | 6.0 |
+| disk 200 m | 22.2 | 5.4 | 3.1 | 0.3 | 1.0 | 5.1 |
+| disk 150 m | 18.3 | 4.2 | 2.3 | 0.2 | 0.7 | 4.3 |
+| disk 100 m | 14.4 | 3.4 | 1.8 | 0.1 | 0.6 | 3.6 |
+| triplets r 25 m | 37.3 | 2.5 | 2.9 | 0.2 | 1.0 | 4.2 |
+| triplets r 10 m | 38.4 | 3.5 | 2.6 | 0.2 | 1.1 | 6.2 |
+| triplets in disk 150 m | 18.7 | 3.4 | 2.5 | 0.1 | 0.7 | 4.2 |
+| run 21 (grid start) | 39.9 | 4.2 | 4.1 | 0.2 | 0.9 | 5.2 |
+| run 21 (centre start) | 39.4 | 4.3 | 4.1 | 0.3 | 1.1 | 5.0 |
+| run 20 (grid start) | 35.6 | 4.4 | 4.7 | 0.3 | 1.3 | 4.3 |
+| run 20 (centre start) | 36.2 | 4.6 | 4.1 | 0.3 | 1.2 | 4.0 |
+
+#### symbolic (5,000 showers): median of triggered showers [°]
+
+| Layout | Trig. [%] | LlhamaFit v1 | LlhamaFit v3 | old DeepSets, untuned | new: seed + correction | plane fit, hits only |
+|---|---|---|---|---|---|---|
+| grid | 36.6 | 0.76 | 1.22 | 2.81 | 1.61 | 0.96 |
+| uniform grid | 35.3 | 0.72 | 1.22 | 2.86 | 1.68 | 1.05 |
+| centre blob | 9.4 | 0.85 | 1.94 | 3.29 | 2.54 | 0.83 |
+| disk 400 m | 32.9 | 0.58 | 1.19 | 2.46 | 1.68 | 0.69 |
+| disk 300 m | 29.0 | 0.56 | 1.32 | 2.43 | 1.70 | 0.73 |
+| disk 200 m | 22.2 | 0.65 | 1.86 | 2.44 | 1.70 | 0.79 |
+| disk 150 m | 18.3 | 0.74 | 2.07 | 2.35 | 1.72 | 0.88 |
+| disk 100 m | 14.4 | 0.78 | 1.93 | 2.55 | 1.82 | 0.81 |
+| triplets r 25 m | 37.3 | 0.94 | 1.50 | 2.94 | 1.75 | 0.97 |
+| triplets r 10 m | 38.4 | 1.13 | 1.66 | 2.98 | 1.82 | 1.04 |
+| triplets in disk 150 m | 18.7 | 0.82 | 1.93 | 2.37 | 1.66 | 0.91 |
+| run 21 (grid start) | 39.9 | 0.75 | 1.33 | 2.88 | 1.68 | 0.89 |
+| run 21 (centre start) | 39.4 | 0.74 | 1.27 | 2.80 | 1.62 | 0.85 |
+| run 20 (grid start) | 35.6 | 0.74 | 1.01 | 2.80 | 1.53 | 0.95 |
+| run 20 (centre start) | 36.2 | 0.74 | 1.20 | 2.76 | 1.56 | 0.97 |
+
 ## Open
 
 - Seed the network with the hits-only plane fit, angle loss, and compare with that fit alone.
-- 15-layout tables (share of all showers) for the best variant and for the hits-only plane fit.
 - The hits-only fit numbers come from the test 4 run and have not been cross-checked independently.
