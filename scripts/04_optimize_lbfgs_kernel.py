@@ -919,7 +919,9 @@ def main():
     ap.add_argument("--pool", choices=("main", "c8"), default="main",
                     help="c8: CORSIKA 8 training showers placed at the run's taus instead of the flow-matching corpus")
     ap.add_argument("--c8-showers", type=int, default=20000, help="--pool c8: showers held in memory")
-    ap.add_argument("--recon-type", choices=("deepsets", "analytic"), default="deepsets",
+    ap.add_argument("--variant-start", default="", help="--recon-type variant: folder of the recon.pt the variant "
+                    "was built from (architecture); --recon-folder is then the recon_variants.py output folder")
+    ap.add_argument("--recon-type", choices=("deepsets", "analytic", "variant"), default="deepsets",
                     help="analytic: differentiable TamboDirReco v1 (modules/optimize/analytic_diff.py) instead of the "
                          "DeepSets recon (direction only; use the swgo_trigger utility)")
     ap.add_argument("--ana-kappa", type=float, default=10.0, help="analytic: soft-hit slope, sigmoid(kappa (mu - 1))")
@@ -952,6 +954,12 @@ def main():
         n_plane = AR.plane_normal(torch.as_tensor(mountain.centroids_ENU, dtype=torch.float32)).to(DEVICE)
         recon = AnalyticRecon(surface, n_plane, kappa=args.ana_kappa)
         print(f"[recon] analytic v1 (differentiable), detector-plane normal {n_plane.tolist()}, kappa {args.ana_kappa}")
+    elif args.recon_type == "variant":                    # a recon_variants.py model (scripts/paper2/variant_recon.py)
+        if UTILITY_MODE != "swgo_trigger":
+            raise SystemExit("--recon-type variant needs TAMBOPT_UTILITY=swgo_trigger (expected counts)")
+        sys.path.insert(0, os.path.join(_HERE, "paper2"))
+        from variant_recon import VariantRecon
+        recon = VariantRecon(args.recon_folder, args.variant_start, surface)
     else:
         recon = load_recon(args.recon_folder, DEVICE)
     resp = None

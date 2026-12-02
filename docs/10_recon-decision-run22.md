@@ -1,0 +1,239 @@
+# Reconstruction decision and run 22 (2 Dec)
+
+Decision: continue with reconstruction **B**. Next: optimize the layout with B on symbolic showers (run 22). Details
+of all tests are in `docs/09_recon-variant-tests.md`. Branch `run22-recon-b`; files in `tmp_rings/symscore/sig/RV`,
+`RVS` and `tmp_rings/run22` on lab storage.
+
+## Reconstruction B
+
+- **Seed**: plane fit through the hits (detectors with at least 1 expected particle and a time), one closed-form
+  linear solve per shower. Showers with fewer than 3 hits fall back to the fit through all timed detectors; they are
+  untriggered and do not count in any score.
+- **Network**: DeepSets, 435,588 weights. Output = seed direction + 0.1 × learned correction; log energy as before.
+- **Inputs per detector**: the 9 existing ones, both plane-fit directions, time residuals to the fitted planes,
+  distance from the count-weighted centre, relative height, hit flag, log(1 + expected count).
+- **Training**: angle loss 1 - d / sqrt(angle² + d²), d = 0.5°, plus 0.1 × squared error; 228,000 cached rows
+  (28,500 CORSIKA 8 showers × 8 random layouts), nearest-point inputs, 30 passes. Model
+  `RV/t5_hits_counts/model.pt`; code `scripts/paper2/rv_plane_seed.py`, variant `seed_hits` with `counts=1`.
+
+## Why B
+
+Validation rows (CORSIKA 8, 8 random layouts, 2,357 triggered showers), share of triggered showers:
+
+| Reconstruction | Median [°] | ≤ 0.25° [%] | ≤ 0.5° [%] | ≤ 1° [%] |
+|---|---|---|---|---|
+| old DeepSets, continued | 2.17 | 1.5 | 4.9 | 15.7 |
+| LlhamaFit v1 | 1.71 | 6.6 | 17.5 | 35.4 |
+| network with the old seed | 1.49 | 11.9 | 21.3 | 37.6 |
+| plane fit through the hits alone | 1.03 | 25.2 | 35.3 | 49.5 |
+| A: hits seed + correction | 0.86 | 25.1 | 37.0 | 53.8 |
+| **B: A + hit flag and counts** | 0.86 | 26.1 | 38.0 | 53.4 |
+| C: B trained on triggered rows only | 0.80 | 25.9 | 38.8 | 55.6 |
+| LlhamaFit plane stage alone | 0.78 | 28.9 | 41.6 | 55.0 |
+
+The 15 fixed layouts, share of all showers within 0.5° [%] (nearest-point inputs):
+
+| Layout | CORSIKA 8: v1 | plane fit | B | Symbolic: v1 | plane fit | B |
+|---|---|---|---|---|---|---|
+| grid | 5.6 | 7.5 | 8.5 | 11.6 | 10.2 | 11.0 |
+| disk 400 m | 7.9 | 8.0 | 9.5 | 14.4 | 12.8 | 13.9 |
+| disk 300 m | 7.4 | 7.4 | 8.8 | 13.4 | 11.0 | 13.0 |
+| disk 100 m | 3.9 | 3.8 | 4.4 | 5.5 | 5.2 | 5.5 |
+| triplets r 25 m | 4.6 | 7.8 | 9.1 | 8.8 | 9.9 | 11.0 |
+| run 21 (grid start) | 5.5 | 8.8 | 10.5 | 12.1 | 12.0 | 13.0 |
+| run 20 (grid start) | 5.0 | 8.8 | 10.1 | 11.6 | 10.0 | 11.2 |
+
+- On CORSIKA 8, B is the best reconstruction on every layout except the centre blob.
+- On symbolic showers B is level with or above the plane fit and close to LlhamaFit v1. B was trained on CORSIKA 8
+  only.
+- B is the most even of A, B and C across both shower sets; C is better on CORSIKA 8 at 1° and worse on symbolic
+  showers.
+
+## Not taken
+
+| Option | Result | Reason |
+|---|---|---|
+| Old DeepSets, fine-tuned on nearest-point inputs | 1.0 % within 0.5° on the grid | far below every fit |
+| Angle loss alone | +3.5 points within 0.5° on validation | kept, as part of B |
+| Detector height as an extra input | +0.7 ± 0.5 points | no clear gain |
+| Small networks (width 64, 32), Adam or Gauss-Newton | about half the control | too weak without a seed; Gauss-Newton equals Adam |
+| Seed through all timed detectors | 21.3 % within 0.5° on validation | hits-only seed is far better |
+| C (trained on triggered rows only) | level with B on CORSIKA 8, below on symbolic | B transfers better |
+| LlhamaFit v3 | below v1 on every layout | not pursued |
+
+## Open
+
+- LlhamaFit's plane stage alone (two plane fits on the unit sphere, no delay term) is better than B on the validation
+  rows and has not been scored on the 15 fixed layouts. It is iterative, so not a drop-in for the optimizer.
+- B has not been trained on symbolic showers.
+- All of this is on nearest-point inputs without time scatter.
+
+## Run 22: optimization with B
+
+| Setting | Value |
+|---|---|
+| Showers | symbolic corpus of run 21 (`21_malata_symbolic`, 464,024 primaries), Malata |
+| Starts | grid, centre |
+| Kernel | nearest point per species, energy weight 1, that point's lag, no noise (as B was trained); soft edge of ±5 m at the point's width (`TAMBOPT_KERNEL_NEAREST_SOFT=5`), see below |
+| Reconstruction | B, frozen (`scripts/paper2/variant_recon.py`, `--recon-type variant`) |
+| Utility | (at least 3 detectors with 1 or more expected particles) × angle reward centred on 0.25° (width 0.1°, no tail); first choice was the Poisson trigger probability × reward at 1°, replaced, see "Utility" below |
+| Optimizer | Adam, lr 10, 5,120 showers per step, plateau schedule and 10,240 scoring showers as run 21, up to 2,000 steps |
+
+Known risk: with this kernel a detector's energy is a step function of its position, so the trigger term may give
+little gradient. A gradient check runs before the long runs.
+
+## Gradient check
+
+`scripts/paper2/grad_check_variant.py`: gradient of the utility with respect to the 200 detector coordinates, on two
+disjoint batches of 5,120 symbolic showers (the size of one optimizer step), for the trigger term alone and the angle
+term alone. Reference: run 21's setup (smooth kernel, old DeepSets) with the same Trig. 1° utility. Results in
+`tmp_rings/run22/gradcheck_{B,Bsoft,ref}.json`.
+
+| | B, hard edge | B, soft edge ±5 m | Reference |
+|---|---|---|---|
+| **Grid start** | | | |
+| Utility | 7.65 | 7.70 | 8.40 |
+| Showers with at least 3 hits [%] | 35.5 | 35.6 | 64.0 |
+| Median error of those [°] | 0.92 | 0.92 | 1.50 |
+| Trigger term gradient | 0.0006 | 0.0081 | 0.0073 |
+| Angle term gradient | 19.2 | 15.1 | 0.012 |
+| Full gradient, batch 1 / batch 2 | 14.7 / 10.7 | 15.1 / 81.3 | 0.0098 / 0.0108 |
+| Cosine between the batches | 0.28 | 0.29 | 0.06 |
+| **Centre start** | | | |
+| Utility | 2.67 | 2.69 | 0.87 |
+| Showers with at least 3 hits [%] | 9.6 | 9.5 | 8.4 |
+| Median error of those [°] | 0.84 | 0.86 | 2.41 |
+| Trigger term gradient | 0.00008 | 0.0036 | 0.0035 |
+| Angle term gradient | 0.15 | 0.16 | 0.023 |
+| Full gradient, batch 1 / batch 2 | 0.018 / 5.3 | 0.021 / 5.3 | 0.0080 / 0.0077 |
+| Cosine between the batches | 0.09 | 0.06 | 0.12 |
+
+- **Hard edge**: the trigger term has no usable gradient (10 to 40 times below the reference). With the kernel as
+  trained, a detector reads the nearest point's full energy inside the point's width and nothing outside.
+- **Soft edge** (`TAMBOPT_KERNEL_NEAREST_SOFT=5`): the cut becomes a smooth step of ±5 m with compact support. The
+  trigger gradient then equals the reference for both starts; utility, trigger share and angles are unchanged.
+- **Angle term**: 40 to 2,000 times larger than the trigger term, and its size changes by up to a factor of 250
+  between two batches (centre start). In the reference the two batches agree in size within 10 %.
+- **Centre start does not pass**: the two batches agree on the sign of a coordinate in 50 % of cases.
+- The reference's own cosine between batches is 0.06 to 0.12, so a threshold of 0.2 is stricter than what runs 20 and
+  21 worked with.
+
+No long run was started.
+
+## Remedies for the angle-term gradient
+
+Pending: per-shower gradients (`grad_per_shower.py`, analysis `grad_per_shower_ana.py`) with the chosen 0.25°
+utility and the soft edge, to test (1) no gradient through the seed for showers whose fit is unstable
+(`TAMBOPT_SEED_CUT`) and (2) clipping the gradient per shower or per sub-batch of 8 showers. The gradient check above
+was made with the first-choice utility.
+
+## Soft edge on the fixed layouts
+
+Reconstruction B, nearest-point kernel with the hard cut against the soft edge of ±5 m, scored with `score_all.py`
+(`RECON_TYPE=variant`); "Trig. 1° utility" is the first-choice utility (Poisson trigger probability × reward at 1°).
+Files `tmp_rings/run22/util_{sym,c8}_w{0,5}.json`.
+
+- The soft edge changes the utility by +0.65 % (symbolic) and +0.97 % (CORSIKA 8) on average, at most 1.9 %.
+- Trigger shares rise by 0 to 1 point; B's median error changes by at most 0.03°.
+- CORSIKA 8: no layout changes rank. Symbolic: 4 layouts swap neighbouring ranks, their values differ by under 1 %.
+
+#### symbolic (5,000 showers): hard / soft (5 m) kernel edge, reconstruction B
+
+| Layout | Trig. 1° utility | rank | Trigger probability [%] | >= 3 hits [%] | Median, triggered [°] | <= 1° of triggered [%] |
+|---|---|---|---|---|---|---|
+| grid | 0.2695 / 0.2705 | 3 / 3 | 63.1 / 63.5 | 36.6 / 36.6 | 0.89 / 0.89 | 54.8 / 54.6 |
+| uniform grid | 0.2565 / 0.2573 | 8 / 8 | 62.6 / 63.1 | 35.3 / 35.1 | 0.93 / 0.92 | 52.2 / 52.6 |
+| centre blob | 0.0850 / 0.0861 | 15 / 15 | 32.8 / 32.9 | 9.4 / 9.3 | 0.85 / 0.88 | 54.3 / 53.7 |
+| disk 100 m | 0.1168 / 0.1173 | 14 / 14 | 36.2 / 36.4 | 14.4 / 14.4 | 0.77 / 0.76 | 59.8 / 59.8 |
+| disk 150 m | 0.1466 / 0.1473 | 12 / 12 | 40.1 / 40.3 | 18.3 / 18.4 | 0.70 / 0.70 | 62.1 / 61.4 |
+| disk 200 m | 0.1769 / 0.1782 | 11 / 11 | 43.7 / 43.9 | 22.2 / 22.4 | 0.61 / 0.62 | 63.9 / 64.0 |
+| disk 300 m | 0.2305 / 0.2330 | 10 / 10 | 50.7 / 51.1 | 29.0 / 29.3 | 0.59 / 0.58 | 65.1 / 64.7 |
+| disk 400 m | 0.2627 / 0.2628 | 4 / 4 | 55.7 / 56.1 | 32.9 / 33.2 | 0.62 / 0.62 | 65.8 / 65.5 |
+| triplets r 10 m | 0.2544 / 0.2578 | 9 / 7 | 63.3 / 64.0 | 38.4 / 38.7 | 0.96 / 0.95 | 51.3 / 51.4 |
+| triplets r 25 m | 0.2565 / 0.2571 | 7 / 9 | 63.3 / 63.8 | 37.3 / 37.3 | 0.91 / 0.90 | 53.2 / 53.4 |
+| triplets in disk 150 m | 0.1457 / 0.1467 | 13 / 13 | 40.4 / 40.6 | 18.7 / 18.7 | 0.72 / 0.71 | 60.1 / 59.3 |
+| run 20 (grid start) | 0.2586 / 0.2617 | 6 / 5 | 63.1 / 63.5 | 35.6 / 35.8 | 0.89 / 0.88 | 54.3 / 54.5 |
+| run 21 (grid start) | 0.2993 / 0.3032 | 1 / 1 | 65.6 / 66.2 | 39.9 / 40.1 | 0.80 / 0.80 | 60.2 / 60.5 |
+| run 20 (centre start) | 0.2590 / 0.2582 | 5 / 6 | 63.1 / 63.6 | 36.2 / 36.3 | 0.93 / 0.93 | 53.5 / 52.6 |
+| run 21 (centre start) | 0.2945 / 0.2961 | 2 / 2 | 65.7 / 66.1 | 39.4 / 39.3 | 0.80 / 0.79 | 58.2 / 58.6 |
+
+Utility change soft against hard: mean +0.65 %, range -0.27 to +1.34 %; layouts whose rank changes: 4 of 15.
+
+#### CORSIKA 8 (2,798 showers): hard / soft (5 m) kernel edge, reconstruction B
+
+| Layout | Trig. 1° utility | rank | Trigger probability [%] | >= 3 hits [%] | Median, triggered [°] | <= 1° of triggered [%] |
+|---|---|---|---|---|---|---|
+| grid | 0.2857 / 0.2909 | 4 / 4 | 71.6 / 72.2 | 24.7 / 25.6 | 0.76 / 0.76 | 58.4 / 59.4 |
+| uniform grid | 0.2727 / 0.2770 | 6 / 6 | 72.2 / 73.0 | 25.4 / 26.3 | 0.83 / 0.82 | 55.5 / 55.9 |
+| centre blob | 0.0682 / 0.0678 | 15 / 15 | 51.5 / 51.6 | 7.4 / 7.5 | 1.43 / 1.44 | 38.5 / 38.8 |
+| disk 100 m | 0.1110 / 0.1113 | 14 / 14 | 56.0 / 56.1 | 12.4 / 12.6 | 0.91 / 0.90 | 53.2 / 52.7 |
+| disk 150 m | 0.1417 / 0.1436 | 13 / 13 | 58.9 / 59.0 | 15.6 / 15.8 | 0.81 / 0.81 | 54.9 / 54.9 |
+| disk 200 m | 0.1693 / 0.1715 | 11 / 11 | 61.5 / 61.8 | 18.2 / 18.5 | 0.80 / 0.79 | 56.9 / 56.8 |
+| disk 300 m | 0.2160 / 0.2184 | 10 / 10 | 65.3 / 65.7 | 21.4 / 21.9 | 0.67 / 0.68 | 61.9 / 62.5 |
+| disk 400 m | 0.2423 / 0.2459 | 8 / 8 | 67.6 / 68.0 | 23.9 / 24.4 | 0.72 / 0.72 | 59.8 / 60.7 |
+| triplets r 10 m | 0.2413 / 0.2458 | 9 / 9 | 71.1 / 71.8 | 24.3 / 25.4 | 1.03 / 1.02 | 48.9 / 49.6 |
+| triplets r 25 m | 0.2616 / 0.2640 | 7 / 7 | 71.6 / 72.3 | 25.5 / 26.4 | 0.89 / 0.88 | 54.9 / 54.7 |
+| triplets in disk 150 m | 0.1452 / 0.1450 | 12 / 12 | 59.1 / 59.2 | 15.0 / 15.2 | 0.79 / 0.79 | 56.7 / 56.2 |
+| run 20 (grid start) | 0.2859 / 0.2912 | 3 / 3 | 72.4 / 73.2 | 26.5 / 27.4 | 0.76 / 0.76 | 60.6 / 59.9 |
+| run 21 (grid start) | 0.2930 / 0.2945 | 1 / 1 | 72.7 / 73.3 | 27.4 / 28.1 | 0.71 / 0.71 | 60.6 / 59.9 |
+| run 20 (centre start) | 0.2807 / 0.2833 | 5 / 5 | 72.0 / 72.6 | 25.4 / 26.4 | 0.84 / 0.81 | 55.6 / 55.4 |
+| run 21 (centre start) | 0.2905 / 0.2919 | 2 / 2 | 72.7 / 73.3 | 26.6 / 27.8 | 0.78 / 0.78 | 59.1 / 58.3 |
+
+Utility change soft against hard: mean +0.97 %, range -0.64 to +1.85 %; layouts whose rank changes: 0 of 15.
+
+## Utility
+
+The first-choice utility ranks the fixed layouts by coverage: its trigger term is the Poisson probability that 3
+detectors see a particle, 63-72 % on average and high even where no detector expects a full particle, while only
+25-37 % of showers have 3 hits and a good reconstruction. Candidate utilities were evaluated on the saved per-shower
+results (`tmp_rings/run22/util_alt.py`, soft edge, reconstruction B).
+
+- Moving the reward from 1° to 0.5° with the same trigger term changes little.
+- Counting a shower only when it has at least 3 hits reproduces the ranking of the share within 0.5° or 0.25°.
+- Chosen (user, 2 Dec): at least 3 hits × reward centred on 0.25°. In the optimizer the hit count is the smooth step
+  mode (`TAMBOPT_TRIG_MODE=step`, per detector sigmoid(10 (μ - 1)), per shower sigmoid(5 (sum - 2.5)),
+  `TAMBOPT_TRIG_KSTEP=2.5`: exactly 3 hits count 0.92), reward `TRIG_THETA=0.25`, `TRIG_WIDTH=0.1`, lambda 0.
+  The tables use a hard count of 3 hits.
+- Symbolic showers: the 300-400 m disks lead under the chosen utility, 43-44 % above the uniform grid and ahead of
+  run 21. CORSIKA 8: run 20 and run 21 lead, the 400 m disk is 6 % above the uniform grid. The size of the density
+  reward depends on the shower set.
+
+#### Symbolic (5,000 showers), % of the uniform grid (rank)
+
+| Layout | current: P(trig) x reward at 1° | P(trig) x reward at 0.5°, no tail | >= 3 hits x reward at 0.5° | >= 3 hits x reward at 0.25° | share within 0.5° (>= 3 hits) | share within 0.25° (>= 3 hits) | trigger probability alone |
+|---|---|---|---|---|---|---|--- |
+| grid | 105 (3) | 106 (6) | 107 (7) | 106 (8) | 108 (8) | 105 (8) | 101 (7) |
+| uniform grid | 100 (8) | 100 (9) | 100 (9) | 100 (10) | 100 (9) | 100 (9) | 100 (8) |
+| centre blob | 33 (15) | 38 (15) | 31 (15) | 36 (15) | 32 (15) | 40 (15) | 52 (15) |
+| disk 400 m | 102 (4) | 125 (1) | 134 (1) | 144 (1) | 136 (1) | 150 (2) | 89 (9) |
+| disk 300 m | 91 (10) | 117 (4) | 125 (4) | 143 (2) | 128 (2) | 157 (1) | 81 (10) |
+| disk 200 m | 69 (11) | 86 (11) | 94 (11) | 113 (6) | 96 (11) | 127 (5) | 70 (11) |
+| disk 150 m | 57 (12) | 69 (12) | 72 (12) | 88 (13) | 73 (13) | 99 (11) | 64 (13) |
+| disk 100 m | 46 (14) | 52 (14) | 53 (14) | 62 (14) | 54 (14) | 68 (14) | 58 (14) |
+| triplets r 25 m | 100 (9) | 100 (8) | 108 (6) | 110 (7) | 108 (7) | 115 (7) | 101 (4) |
+| triplets r 10 m | 100 (7) | 106 (5) | 115 (5) | 132 (3) | 115 (5) | 144 (3) | 101 (3) |
+| triplets in disk 150 m | 57 (13) | 68 (13) | 72 (13) | 88 (12) | 74 (12) | 100 (10) | 64 (12) |
+| run 21 (grid start) | 118 (1) | 122 (2) | 127 (2) | 131 (4) | 126 (3) | 131 (4) | 105 (1) |
+| run 21 (centre start) | 115 (2) | 120 (3) | 125 (3) | 125 (5) | 125 (4) | 124 (6) | 105 (2) |
+| run 20 (grid start) | 102 (5) | 104 (7) | 107 (8) | 106 (9) | 110 (6) | 99 (12) | 101 (6) |
+| run 20 (centre start) | 100 (6) | 97 (10) | 98 (10) | 96 (11) | 97 (10) | 92 (13) | 101 (5) |
+
+#### CORSIKA 8 (2,798 showers), % of the uniform grid (rank)
+
+| Layout | current: P(trig) x reward at 1° | P(trig) x reward at 0.5°, no tail | >= 3 hits x reward at 0.5° | >= 3 hits x reward at 0.25° | share within 0.5° (>= 3 hits) | share within 0.25° (>= 3 hits) | trigger probability alone |
+|---|---|---|---|---|---|---|--- |
+| grid | 105 (4) | 103 (4) | 98 (8) | 99 (9) | 95 (8) | 99 (9) | 99 (7) |
+| uniform grid | 100 (6) | 100 (5) | 100 (5) | 100 (7) | 100 (5) | 100 (8) | 100 (4) |
+| centre blob | 24 (15) | 25 (15) | 21 (15) | 24 (15) | 21 (15) | 25 (15) | 71 (15) |
+| disk 400 m | 89 (8) | 97 (7) | 103 (4) | 106 (4) | 103 (4) | 108 (4) | 93 (9) |
+| disk 300 m | 79 (10) | 86 (10) | 93 (9) | 96 (10) | 93 (9) | 94 (10) | 90 (10) |
+| disk 200 m | 62 (11) | 65 (11) | 73 (11) | 78 (11) | 71 (11) | 82 (11) | 85 (11) |
+| disk 150 m | 52 (13) | 55 (12) | 60 (12) | 66 (12) | 60 (13) | 71 (12) | 81 (13) |
+| disk 100 m | 40 (14) | 41 (14) | 46 (14) | 47 (14) | 45 (14) | 46 (14) | 77 (14) |
+| triplets r 25 m | 95 (7) | 94 (8) | 98 (7) | 104 (5) | 98 (7) | 106 (7) | 99 (6) |
+| triplets r 10 m | 89 (9) | 86 (9) | 89 (10) | 100 (8) | 90 (10) | 108 (5) | 98 (8) |
+| triplets in disk 150 m | 52 (12) | 54 (13) | 60 (13) | 65 (13) | 60 (12) | 68 (13) | 81 (12) |
+| run 21 (grid start) | 106 (1) | 109 (1) | 114 (1) | 116 (2) | 114 (1) | 119 (2) | 100 (2) |
+| run 21 (centre start) | 105 (2) | 105 (3) | 106 (3) | 107 (3) | 104 (3) | 108 (3) | 100 (1) |
+| run 20 (grid start) | 105 (3) | 106 (2) | 110 (2) | 120 (1) | 109 (2) | 127 (1) | 100 (3) |
+| run 20 (centre start) | 102 (5) | 99 (6) | 99 (6) | 102 (6) | 99 (6) | 107 (6) | 99 (5) |

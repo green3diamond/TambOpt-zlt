@@ -11,12 +11,24 @@ Never uses rho or the target as an input.
     python recon_variants.py seed_hits <out> --cache ... --start ... --lr 3e-4 --opt loss=angle --opt zero_last=1
         [--opt counts=1] [--opt trig_only=1]          (seed = fit 3 where it exists, else fit 2)
 """
+import os
 import torch
 from recon_variants import Variant, register, reltime_features, raw_inputs, angle_deg, unit, triggered, mse_loss, take, THR
 from modules.optimize.analytic_reco import C_LIGHT, local_plane_normal
 
 KM = 1000.0
 W_MU_MAX = 10.0
+# Stage 4 only (gradients w.r.t. the detector positions): rows whose seed fit is unstable get the seed direction and
+# the seed features WITHOUT gradient (values unchanged); their gradient then comes from the 9 base inputs and the
+# trigger probability alone. TAMBOPT_SEED_CUT="disc=<a>,cond=<b>,mid=<c>" or "all": a row is cut when its seed fit has
+# 0 < disc < a (direction completed along the terrain normal close to grazing: d ~ sqrt(disc)), lam_min / lam_max < b
+# or lam_mid / lam_max < c (eigenvalues of the weighted position matrix: detectors nearly in a plane / on a line).
+SEED_CUT = dict(all=False, disc=0.0, cond=0.0, mid=0.0)
+for _kv in filter(None, os.environ.get("TAMBOPT_SEED_CUT", "").split(",")):
+    if _kv == "all":
+        SEED_CUT["all"] = True
+    else:
+        SEED_CUT[_kv.split("=")[0]] = float(_kv.split("=")[1])
 
 
 def positions(b):
@@ -41,6 +53,7 @@ def plane_fit(b, w):
     X = x - xc[:, None]; tt = (t - tc[:, None]) * use
     A = torch.cat([X, torch.full_like(tt[..., None], C_LIGHT)], -1)                    # (B, n, 4)
     AtA = torch.einsum("bni,bn,bnj->bij", A, w, A)
+    lam = torch.linalg.eigvalsh(AtA[:, :3, :3].detach())                                # ascending
     ridge = 1e-9 * AtA.diagonal(dim1=-2, dim2=-1).sum(-1).clamp(min=1e-12)
     AtA = AtA + (ridge[:, None, None] + 1e-12) * torch.eye(4, device=x.device, dtype=A.dtype)
     Atb = torch.einsum("bni,bn,bn->bi", A, w, C_LIGHT * tt)
@@ -49,10 +62,12 @@ def plane_fit(b, w):
     n_plane = local_plane_normal(b["nrm"].double(), use)
     sn = (s * n_plane).sum(-1)
     disc = sn ** 2 - ((s * s).sum(-1) - 1)
-    k = -sn - torch.sqrt(disc.clamp(min=0))
+    k = -sn - torch.sqrt(disc.clamp(min=1e-12))                 # floor: finite gradient where disc <= 0 (not selected)
     d = torch.where((disc > 0)[:, None], s + k[:, None] * n_plane, s)
     d = torch.where(valid[:, None], unit(d), -n_plane)
-    return dict(d=d, s=s, t0=t0, xc=xc, tc=tc, valid=valid)
+    lmax = lam[:, 2].clamp(min=1e-30)
+    return dict(d=d, s=s, t0=t0, xc=xc, tc=tc, valid=valid, disc=disc.detach(), cond=lam[:, 0] / lmax,
+                mid=lam[:, 1] / lmax, nuse=use.sum(1))
 
 
 def residual(b, f):
@@ -84,7 +99,8 @@ def seed_features(b, f2=None):
 
 def hits_seed_features(b, counts=False):
     """Seed = fit 3 (hits only: mu >= 1 and timed) where it exists (>= 3 hits, i.e. the triggered rows), else fit 2.
-    Returns (extra (B, n, 15 or 17) float, seed direction (B, 3) float, "fit 3 used" (B,)). Extra inputs: the 10 of
+    Returns (extra (B, n, 15 or 17) float, seed direction (B, 3) float, "fit 3 used" (B,), info: disc, cond, mid, nuse
+    of the seed's fit, (B,) each). Extra inputs: the 10 of
     seed_features, the seed direction (3), the time residual to the plane of fit 3 (0 without it), the flag "fit 3
     used"; with counts also per detector the hit flag and log1p(mu), so the network can tell the hits from the rest."""
     ws = fit_weights(b)
@@ -97,7 +113,18 @@ def hits_seed_features(b, counts=False):
     if counts:
         mu = b["mu"].double().clamp(min=0)
         cols += [((b["T"] > 0) & (mu >= 1)).double()[..., None], torch.log1p(mu)[..., None]]
-    return torch.cat(cols, -1).float(), d.float(), use3
+    info = {k: torch.where(use3, f3[k], f2[k]) for k in ("disc", "cond", "mid", "nuse")}
+    return torch.cat(cols, -1).float(), d.float(), use3, info
+
+
+def seed_cut(info):
+    """(B,) rows whose seed gets no gradient (SEED_CUT), or None when the cut is off"""
+    c = SEED_CUT
+    if c["all"]:
+        return torch.ones_like(info["disc"], dtype=torch.bool)
+    if not (c["disc"] or c["cond"] or c["mid"]):
+        return None
+    return ((info["disc"] > 0) & (info["disc"] < c["disc"])) | (info["cond"] < c["cond"]) | (info["mid"] < c["mid"])
 
 
 def angle_loss(pred, tgt, d=0.5):
@@ -178,7 +205,12 @@ class SeedHits(SeedRes):
     name = "seed_hits"
 
     def _feat(self, b):
-        return hits_seed_features(b, self.opts.get("counts", "0") == "1")
+        e, d, use3, info = hits_seed_features(b, self.opts.get("counts", "0") == "1")
+        self.last_info = info
+        cut = seed_cut(info)
+        if cut is not None:
+            e = torch.where(cut[:, None, None], e.detach(), e); d = torch.where(cut[:, None], d.detach(), d)
+        return e, d, use3
 
     def extra(self, b):
         return self._feat(b)[0]

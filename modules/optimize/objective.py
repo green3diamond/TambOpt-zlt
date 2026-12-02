@@ -54,6 +54,8 @@ TRIG_ENERGY       = os.environ.get("TAMBOPT_TRIG_ENERGY", "0") == "1"
 # per detector sigmoid(TRIG_SLOPE (mu - TRIG_MU0)), per shower r_b = sigmoid(5 (sum - TRIG_K)) (0.5 at exactly TRIG_K).
 # A near-step: detectors placed together cross the threshold together (the notebook's source of triplets).
 TRIG_MODE         = os.environ.get("TAMBOPT_TRIG_MODE", "poisson")
+# step mode: the hit count at which r_b = 0.5 (default TRIG_K; 2.5 makes "3 detectors with a particle" count 0.92)
+TRIG_KSTEP        = float(os.environ.get("TAMBOPT_TRIG_KSTEP", str(TRIG_K)))
 TRIG_MU0          = float(os.environ.get("TAMBOPT_TRIG_MU0", "1.0"))
 TRIG_SLOPE        = float(os.environ.get("TAMBOPT_TRIG_SLOPE", "10.0"))   # 10: a dark detector adds sigmoid(-10) ~ 5e-5 (5 leaks ~0.7 over 100)
 # The reward's angle scale (run 20b): g = sigmoid((TRIG_THETA - a) / TRIG_WIDTH), q = 1 / (1 + (a / TRIG_QREF)^2 [+ ...]).
@@ -320,7 +322,7 @@ def utility_of_xy(x_det: torch.Tensor,
                     raise RuntimeError("TAMBOPT_TRIG_GATED=1 needs a gated response (--gate knn23)")
                 mu_a = mu_a * gm
             if TRIG_MODE == "step":
-                rb = torch.sigmoid(5.0 * (torch.sigmoid(TRIG_SLOPE * (mu_a - TRIG_MU0)).sum(-1) - TRIG_K))
+                rb = torch.sigmoid(5.0 * (torch.sigmoid(TRIG_SLOPE * (mu_a - TRIG_MU0)).sum(-1) - TRIG_KSTEP))
             else:
                 rb = trigger_prob(mu_a, TRIG_K)
         g = torch.sigmoid((TRIG_THETA - a) / TRIG_WIDTH)

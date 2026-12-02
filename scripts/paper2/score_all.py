@@ -28,7 +28,12 @@ dev = S4.DEVICE
 mountain = S4.load_tr_mountain(C.GEOMETRY_PATH_RESOLVED, C.GEOMETRY_GROUP, C.DET_KEY, east_entry=C.EAST_ENTRY,
                                layer_east_dx=C.LAYER_EAST_DX, n_planes=C.N_PLANES)
 surface = S4.SurfaceUpMap.from_mountain(mountain, grid_h=256, grid_w=256).to(dev)
-recon = S4.load_recon(os.environ.get("RECON_DIR", C.RECON_FOLDER + "_deepsets"), dev)
+if os.environ.get("RECON_TYPE") == "variant":            # a recon_variants.py model: RECON_DIR = its output folder,
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # VARIANT_START = the recon.pt it was built from
+    from variant_recon import VariantRecon
+    recon = VariantRecon(os.environ["RECON_DIR"], os.environ["VARIANT_START"], surface)
+else:
+    recon = S4.load_recon(os.environ.get("RECON_DIR", C.RECON_FOLDER + "_deepsets"), dev)
 
 
 class HeldOut(S4.MainPool):
@@ -194,6 +199,8 @@ if REF:
     print(f"triggered selection AND reference layout {REF}", flush=True)
 from modules.showers import kernel as _K
 print("kernel: " + (("NEAREST point only" + (", energy with weight 1 inside its width" if _K.NEAREST_W1 else ", energy x kernel weight")) if _K.NEAREST else "default (sum over points)"), flush=True)
+if _K.NEAREST and _K.NEAREST_W1 and _K.NEAREST_SOFT > 0:
+    print(f"  soft edge at the point's width, half-width {_K.NEAREST_SOFT:g} m", flush=True)
 print(f"time model {S4.TIMING.MODEL}" + (f" (noise x{S4.TIMING.NOISE:g}, jitter {S4.TIMING.JITTER_NS:g} ns)"
                                            if S4.TIMING.enabled() else " (kernel default: plane front)"), flush=True)
 for name, path in pairs:
@@ -263,6 +270,8 @@ for name, path in pairs:
                 det_all.append(((torch.expm1(out[..., 0]) > 1).sum(1) >= 3).cpu())
                 trig_all.append(trigger_prob(mu, 3).cpu())
                 continue
+            if hasattr(recon, "bind"):
+                recon.bind(cache, p)
             Ed, Ep, th, ph = O._predict_primary(x, y, p, cache, recon)
             Et, tht, pht = O.primary_to_physical_labels(p)
             a = O.angle_between_deg(O._sph(th, ph), O._sph(tht, pht))
