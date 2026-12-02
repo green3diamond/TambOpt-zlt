@@ -303,7 +303,158 @@ Findings:
 | run 20 (grid start) | 35.6 | 0.74 | 1.01 | 2.80 | 1.53 | 0.95 |
 | run 20 (centre start) | 36.2 | 0.74 | 1.20 | 2.76 | 1.56 | 0.97 |
 
+## Test 5: hits-only plane fit as the seed (`recon-t5-hits-seed`)
+
+Seed = plane fit through the hits (mu >= 1 and a time) where it exists (>= 3 hits, i.e. the triggered showers), else
+the old seed. Output = seed + learned correction, angle loss, last layer zeroed so the start equals the seed exactly
+(`rv_plane_seed.py`, variant `seed_hits`). A: seed swapped only. B: A + per-detector hit flag and log1p(mu).
+C: B trained on the 47,698 triggered rows only, 100 passes.
+
+Validation rows, triggered showers:
+
+| Reconstruction | Median [°] | ≤ 0.25° [%] | ≤ 0.5° [%] | ≤ 1° [%] |
+|---|---|---|---|---|
+| plane fit alone, hits only (the seed) | 1.03 | 25.2 | 35.3 | 49.5 |
+| A: hits seed + correction | 0.86 | 25.1 ± 0.9 | 37.0 ± 1.0 | 53.8 ± 1.0 |
+| B: A + hit flag and counts | 0.86 | 26.1 ± 0.9 | 38.0 ± 1.0 | 53.4 ± 1.0 |
+| C: B, triggered rows only | 0.80 | 25.9 | 38.8 | 55.6 |
+| LlhamaFit plane stage alone (two plane fits on the unit sphere, no delay term) | 0.78 | 28.9 ± 0.9 | 41.6 ± 1.0 | 55.0 ± 1.0 |
+
+- The correction adds 2-3 points at 0.5° and 4-6 at 1° to the hits-only seed, nothing at 0.25°.
+- The plane stage of LlhamaFit alone (`anafit_cache_rows.py plane`) is better than every network and far better
+  than full v1 (17.5 % within 0.5°): the delay term a r² around the centre of the hits is what makes v1 worse here.
+  It has not been scored on the 15 fixed layouts.
+
+The 15 fixed layouts (share of all showers; `RVS/combined_t5.md`):
+- CORSIKA 8: A, B and C are above the hits-only plane fit on almost every layout (grid 7.5 to 8.3-8.7 %, disk 400 m
+  8.0 to 8.8-9.5 %, run 21 grid start 8.8 to 9.5-10.5 % within 0.5°) and above LlhamaFit v1 everywhere except the
+  centre blob. B and C are slightly ahead of A; no clear difference between B and C.
+- Symbolic (transfer; trained on CORSIKA 8 only): A and B are level with the plane fit or slightly above; LlhamaFit
+  v1 stays ahead on the grids and the large disks. C is below B on most layouts.
+- Ranking: with these reconstructions the disk 400 m is level with the grid-like layouts on CORSIKA 8, and run 20 /
+  run 21 lead.
+
+#### CORSIKA 8 (2,798 showers): within 0.5° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | plane fit, hits only | network, old seed | A: hits seed | B: A + hit flag, counts | C: B, triggered rows only |
+|---|---|---|---|---|---|---|---|
+| grid | 24.7 | 5.6 | 7.5 | 5.0 | 8.3 | 8.5 | 8.7 |
+| uniform grid | 25.4 | 5.9 | 7.6 | 4.7 | 8.6 | 9.4 | 8.9 |
+| centre blob | 7.4 | 1.8 | 2.0 | 0.8 | 1.9 | 1.9 | 1.6 |
+| disk 400 m | 23.9 | 7.9 | 8.0 | 4.0 | 8.8 | 9.5 | 9.5 |
+| disk 300 m | 21.4 | 7.4 | 7.4 | 4.0 | 8.6 | 8.8 | 8.9 |
+| disk 200 m | 18.2 | 6.8 | 6.1 | 2.8 | 7.0 | 6.7 | 8.0 |
+| disk 150 m | 15.6 | 5.4 | 5.4 | 2.2 | 6.1 | 5.7 | 6.3 |
+| disk 100 m | 12.4 | 3.9 | 3.8 | 1.4 | 4.6 | 4.4 | 4.3 |
+| triplets r 25 m | 25.5 | 4.6 | 7.8 | 4.8 | 8.6 | 9.1 | 8.9 |
+| triplets r 10 m | 24.3 | 4.2 | 7.1 | 4.0 | 7.1 | 8.0 | 7.5 |
+| triplets in disk 150 m | 15.0 | 4.8 | 4.9 | 1.9 | 5.6 | 5.7 | 6.2 |
+| run 21 (grid start) | 27.4 | 5.5 | 8.8 | 5.4 | 9.5 | 10.5 | 10.2 |
+| run 21 (centre start) | 26.6 | 5.6 | 8.0 | 4.9 | 9.0 | 9.6 | 9.6 |
+| run 20 (grid start) | 26.5 | 5.0 | 8.8 | 5.5 | 9.4 | 10.1 | 10.6 |
+| run 20 (centre start) | 25.4 | 5.4 | 7.8 | 5.1 | 8.1 | 9.0 | 9.2 |
+
+#### CORSIKA 8 (2,798 showers): within 1° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | plane fit, hits only | network, old seed | A: hits seed | B: A + hit flag, counts | C: B, triggered rows only |
+|---|---|---|---|---|---|---|---|
+| grid | 24.7 | 10.8 | 12.4 | 10.3 | 13.8 | 14.4 | 15.2 |
+| uniform grid | 25.4 | 11.5 | 12.8 | 10.0 | 13.7 | 14.1 | 14.3 |
+| centre blob | 7.4 | 2.8 | 2.7 | 1.2 | 2.9 | 2.9 | 2.7 |
+| disk 400 m | 23.9 | 13.3 | 12.7 | 9.6 | 14.6 | 14.3 | 15.3 |
+| disk 300 m | 21.4 | 11.9 | 11.5 | 8.1 | 13.0 | 13.3 | 13.7 |
+| disk 200 m | 18.2 | 10.0 | 8.8 | 6.0 | 10.7 | 10.4 | 11.7 |
+| disk 150 m | 15.6 | 8.1 | 7.5 | 4.4 | 8.9 | 8.6 | 9.4 |
+| disk 100 m | 12.4 | 6.4 | 5.5 | 3.3 | 6.8 | 6.6 | 7.2 |
+| triplets r 25 m | 25.5 | 10.0 | 12.3 | 9.6 | 13.9 | 14.0 | 14.3 |
+| triplets r 10 m | 24.3 | 7.5 | 10.7 | 9.5 | 12.4 | 11.9 | 12.5 |
+| triplets in disk 150 m | 15.0 | 8.0 | 7.0 | 4.8 | 8.8 | 8.5 | 9.5 |
+| run 21 (grid start) | 27.4 | 11.7 | 14.0 | 11.4 | 16.0 | 16.6 | 16.6 |
+| run 21 (centre start) | 26.6 | 12.2 | 13.6 | 10.1 | 15.7 | 15.7 | 16.4 |
+| run 20 (grid start) | 26.5 | 11.0 | 13.9 | 11.1 | 14.8 | 16.1 | 15.7 |
+| run 20 (centre start) | 25.4 | 10.9 | 12.7 | 11.3 | 13.8 | 14.1 | 14.9 |
+
+#### CORSIKA 8 (2,798 showers): within 0.25° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | plane fit, hits only | network, old seed | A: hits seed | B: A + hit flag, counts | C: B, triggered rows only |
+|---|---|---|---|---|---|---|---|
+| grid | 24.7 | 1.9 | 4.9 | 1.9 | 4.8 | 5.0 | 5.0 |
+| uniform grid | 25.4 | 2.3 | 4.5 | 2.5 | 4.9 | 5.1 | 5.0 |
+| centre blob | 7.4 | 1.1 | 1.5 | 0.4 | 1.3 | 1.3 | 1.3 |
+| disk 400 m | 23.9 | 3.2 | 4.9 | 1.7 | 5.3 | 5.6 | 5.6 |
+| disk 300 m | 21.4 | 3.3 | 4.4 | 1.7 | 5.1 | 4.9 | 5.0 |
+| disk 200 m | 18.2 | 3.4 | 4.0 | 1.4 | 4.2 | 4.3 | 4.5 |
+| disk 150 m | 15.6 | 2.5 | 3.5 | 1.3 | 4.0 | 3.7 | 4.1 |
+| disk 100 m | 12.4 | 2.4 | 2.5 | 0.8 | 2.9 | 2.5 | 2.6 |
+| triplets r 25 m | 25.5 | 1.8 | 5.3 | 2.4 | 5.9 | 5.6 | 5.4 |
+| triplets r 10 m | 24.3 | 1.6 | 4.8 | 1.8 | 4.6 | 5.1 | 4.3 |
+| triplets in disk 150 m | 15.0 | 2.6 | 3.3 | 1.0 | 3.6 | 3.5 | 3.8 |
+| run 21 (grid start) | 27.4 | 2.3 | 5.4 | 2.6 | 5.2 | 6.1 | 5.8 |
+| run 21 (centre start) | 26.6 | 2.1 | 5.1 | 2.4 | 5.5 | 5.4 | 5.8 |
+| run 20 (grid start) | 26.5 | 2.1 | 5.7 | 2.8 | 5.7 | 6.3 | 6.4 |
+| run 20 (centre start) | 25.4 | 2.3 | 5.0 | 2.5 | 5.2 | 5.3 | 5.5 |
+
+#### symbolic (5,000 showers): within 0.5° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | plane fit, hits only | network, old seed | A: hits seed | B: A + hit flag, counts | C: B, triggered rows only |
+|---|---|---|---|---|---|---|---|
+| grid | 36.6 | 11.6 | 10.2 | 3.7 | 10.4 | 11.0 | 10.5 |
+| uniform grid | 35.3 | 12.0 | 9.6 | 2.8 | 9.6 | 10.4 | 9.3 |
+| centre blob | 9.4 | 3.2 | 3.5 | 0.6 | 3.0 | 3.3 | 1.4 |
+| disk 400 m | 32.9 | 14.4 | 12.8 | 3.2 | 12.9 | 13.9 | 13.0 |
+| disk 300 m | 29.0 | 13.4 | 11.0 | 2.7 | 12.6 | 13.0 | 12.4 |
+| disk 200 m | 22.2 | 9.6 | 8.4 | 2.5 | 9.8 | 9.6 | 9.0 |
+| disk 150 m | 18.3 | 7.0 | 6.5 | 1.7 | 7.7 | 7.4 | 7.0 |
+| disk 100 m | 14.4 | 5.5 | 5.2 | 1.4 | 6.1 | 5.5 | 4.7 |
+| triplets r 25 m | 37.3 | 8.8 | 9.9 | 3.4 | 9.9 | 11.0 | 9.6 |
+| triplets r 10 m | 38.4 | 7.4 | 11.0 | 3.4 | 10.5 | 11.5 | 10.0 |
+| triplets in disk 150 m | 18.7 | 7.0 | 6.4 | 1.9 | 7.7 | 7.4 | 7.0 |
+| run 21 (grid start) | 39.9 | 12.1 | 12.0 | 3.1 | 12.1 | 13.0 | 12.4 |
+| run 21 (centre start) | 39.4 | 12.8 | 12.0 | 3.7 | 12.3 | 12.7 | 11.7 |
+| run 20 (grid start) | 35.6 | 11.6 | 10.0 | 4.0 | 10.4 | 11.2 | 9.7 |
+| run 20 (centre start) | 36.2 | 11.8 | 9.6 | 3.8 | 9.2 | 10.2 | 9.4 |
+
+#### symbolic (5,000 showers): within 1° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | plane fit, hits only | network, old seed | A: hits seed | B: A + hit flag, counts | C: B, triggered rows only |
+|---|---|---|---|---|---|---|---|
+| grid | 36.6 | 22.7 | 19.0 | 10.7 | 19.5 | 20.0 | 19.6 |
+| uniform grid | 35.3 | 21.9 | 17.1 | 9.5 | 18.4 | 18.4 | 17.6 |
+| centre blob | 9.4 | 5.0 | 5.1 | 1.6 | 5.3 | 5.1 | 3.2 |
+| disk 400 m | 32.9 | 22.9 | 20.2 | 9.0 | 21.1 | 21.7 | 21.1 |
+| disk 300 m | 29.0 | 19.7 | 17.5 | 7.7 | 19.0 | 18.9 | 19.2 |
+| disk 200 m | 22.2 | 13.9 | 12.9 | 6.4 | 14.7 | 14.2 | 14.1 |
+| disk 150 m | 18.3 | 10.8 | 9.9 | 5.1 | 11.5 | 11.4 | 10.8 |
+| disk 100 m | 14.4 | 8.2 | 8.0 | 3.6 | 9.1 | 8.6 | 7.9 |
+| triplets r 25 m | 37.3 | 19.7 | 19.0 | 10.0 | 19.6 | 19.9 | 19.9 |
+| triplets r 10 m | 38.4 | 17.0 | 18.8 | 9.6 | 19.2 | 19.7 | 18.9 |
+| triplets in disk 150 m | 18.7 | 10.6 | 9.9 | 5.4 | 11.6 | 11.2 | 10.9 |
+| run 21 (grid start) | 39.9 | 24.6 | 22.0 | 10.4 | 23.0 | 24.0 | 23.3 |
+| run 21 (centre start) | 39.4 | 25.0 | 22.1 | 11.2 | 22.4 | 22.9 | 22.3 |
+| run 20 (grid start) | 35.6 | 22.0 | 18.4 | 10.9 | 18.9 | 19.3 | 18.4 |
+| run 20 (centre start) | 36.2 | 22.7 | 18.4 | 11.4 | 18.8 | 19.3 | 18.5 |
+
+#### symbolic (5,000 showers): within 0.25° [% of all showers]
+
+| Layout | Trig. [%] | LlhamaFit v1 | plane fit, hits only | network, old seed | A: hits seed | B: A + hit flag, counts | C: B, triggered rows only |
+|---|---|---|---|---|---|---|---|
+| grid | 36.6 | 4.2 | 4.1 | 1.2 | 4.0 | 4.1 | 4.0 |
+| uniform grid | 35.3 | 5.2 | 4.1 | 0.9 | 3.8 | 4.2 | 3.6 |
+| centre blob | 9.4 | 1.9 | 2.5 | 0.2 | 1.3 | 1.8 | 0.5 |
+| disk 400 m | 32.9 | 5.9 | 6.1 | 1.0 | 5.3 | 5.8 | 5.7 |
+| disk 300 m | 29.0 | 6.7 | 6.0 | 1.2 | 6.1 | 6.4 | 5.3 |
+| disk 200 m | 22.2 | 5.4 | 5.1 | 1.0 | 4.7 | 5.1 | 4.8 |
+| disk 150 m | 18.3 | 4.2 | 4.3 | 0.7 | 4.0 | 4.0 | 3.7 |
+| disk 100 m | 14.4 | 3.4 | 3.6 | 0.6 | 3.1 | 2.8 | 2.4 |
+| triplets r 25 m | 37.3 | 2.5 | 4.2 | 1.0 | 3.5 | 4.6 | 3.6 |
+| triplets r 10 m | 38.4 | 3.5 | 6.2 | 1.1 | 5.1 | 5.7 | 4.7 |
+| triplets in disk 150 m | 18.7 | 3.4 | 4.2 | 0.7 | 4.0 | 4.1 | 3.8 |
+| run 21 (grid start) | 39.9 | 4.2 | 5.2 | 0.9 | 4.6 | 5.2 | 4.7 |
+| run 21 (centre start) | 39.4 | 4.3 | 5.0 | 1.1 | 4.6 | 4.9 | 4.8 |
+| run 20 (grid start) | 35.6 | 4.4 | 4.3 | 1.3 | 3.7 | 4.1 | 3.9 |
+| run 20 (centre start) | 36.2 | 4.6 | 4.0 | 1.2 | 3.3 | 3.7 | 3.8 |
+
 ## Open
 
-- Seed the network with the hits-only plane fit, angle loss, and compare with that fit alone.
+- LlhamaFit's plane stage alone on the 15 fixed layouts, and as the network's seed.
 - The hits-only fit numbers come from the test 4 run and have not been cross-checked independently.

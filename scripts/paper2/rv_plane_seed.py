@@ -8,9 +8,11 @@ Never uses rho or the target as an input.
 
     python recon_variants.py seed_in  <out> --cache ... --start ...                (control weights, lr 3e-5)
     python recon_variants.py seed_res <out> --cache ... --start ... --lr 3e-4     [--opt loss=angle]
+    python recon_variants.py seed_hits <out> --cache ... --start ... --lr 3e-4 --opt loss=angle --opt zero_last=1
+        [--opt counts=1] [--opt trig_only=1]          (seed = fit 3 where it exists, else fit 2)
 """
 import torch
-from recon_variants import Variant, register, reltime_features, raw_inputs, angle_deg, unit, triggered, mse_loss, THR
+from recon_variants import Variant, register, reltime_features, raw_inputs, angle_deg, unit, triggered, mse_loss, take, THR
 from modules.optimize.analytic_reco import C_LIGHT, local_plane_normal
 
 KM = 1000.0
@@ -53,15 +55,22 @@ def plane_fit(b, w):
     return dict(d=d, s=s, t0=t0, xc=xc, tc=tc, valid=valid)
 
 
-def seed_features(b):
-    """(extra (B, n, 10) float, seed 2 direction (B, 3) float, valid (B,))"""
-    ws = fit_weights(b)
-    f1, f2 = plane_fit(b, ws["equal"]), plane_fit(b, ws["mu10"])
-    B, n = b["E"].shape
+def residual(b, f):
+    """(B, n) time residual of every timed detector to the plane of fit f, in units of 100 ns, clipped to +-10; 0 for
+    untimed detectors and rows without a valid fit"""
     x = positions(b).double(); timed = b["T"] > 0
     t = torch.expm1(b["T"].double().clamp(min=0))
-    res_us = (t - f2["tc"][:, None]) - ((x - f2["xc"][:, None]) * f2["s"][:, None]).sum(-1) / C_LIGHT - f2["t0"][:, None]
-    res = torch.where(timed & f2["valid"][:, None], (res_us * 1000.0 / 100.0).clamp(-10, 10), torch.zeros_like(res_us))
+    res_us = (t - f["tc"][:, None]) - ((x - f["xc"][:, None]) * f["s"][:, None]).sum(-1) / C_LIGHT - f["t0"][:, None]
+    return torch.where(timed & f["valid"][:, None], (res_us * 1000.0 / 100.0).clamp(-10, 10), torch.zeros_like(res_us))
+
+
+def seed_features(b, f2=None):
+    """(extra (B, n, 10) float, seed 2 direction (B, 3) float, valid (B,))"""
+    ws = fit_weights(b)
+    f1 = plane_fit(b, ws["equal"]); f2 = plane_fit(b, ws["mu10"]) if f2 is None else f2
+    B, n = b["E"].shape
+    x = positions(b).double()
+    res = residual(b, f2)
     mu = b["mu"].double().clamp(min=0); M = mu.sum(1, keepdim=True)
     cm = torch.where(M > 0, (mu[..., None] * x).sum(1) / M.clamp(min=1e-30), x.mean(1))   # mu-weighted centroid
     r = x - cm[:, None]; d2 = f2["d"]
@@ -71,6 +80,24 @@ def seed_features(b):
     e = torch.cat([f1["d"][:, None].expand(B, n, 3), d2[:, None].expand(B, n, 3),
                    res[..., None], perp[..., None], dz[..., None], flag[..., None]], -1)
     return e.float(), d2.float(), f2["valid"]
+
+
+def hits_seed_features(b, counts=False):
+    """Seed = fit 3 (hits only: mu >= 1 and timed) where it exists (>= 3 hits, i.e. the triggered rows), else fit 2.
+    Returns (extra (B, n, 15 or 17) float, seed direction (B, 3) float, "fit 3 used" (B,)). Extra inputs: the 10 of
+    seed_features, the seed direction (3), the time residual to the plane of fit 3 (0 without it), the flag "fit 3
+    used"; with counts also per detector the hit flag and log1p(mu), so the network can tell the hits from the rest."""
+    ws = fit_weights(b)
+    f2, f3 = plane_fit(b, ws["mu10"]), plane_fit(b, ws["hits"])
+    e = seed_features(b, f2)[0].double()
+    B, n = b["E"].shape
+    use3 = f3["valid"]
+    d = torch.where(use3[:, None], f3["d"], f2["d"])
+    cols = [e, d[:, None].expand(B, n, 3), residual(b, f3)[..., None], use3.double()[:, None, None].expand(B, n, 1)]
+    if counts:
+        mu = b["mu"].double().clamp(min=0)
+        cols += [((b["T"] > 0) & (mu >= 1)).double()[..., None], torch.log1p(mu)[..., None]]
+    return torch.cat(cols, -1).float(), d.float(), use3
 
 
 def angle_loss(pred, tgt, d=0.5):
@@ -141,3 +168,28 @@ class SeedRes(_Seed):
         e, d2, _ = seed_features(b)
         out = model(torch.cat([reltime_features(raw_inputs(b), 1.0), e], -1))
         return torch.cat([d2 + self.SCALE * out[:, :3], out[:, 3:]], -1)
+
+
+@register
+class SeedHits(SeedRes):
+    """as seed_res, with the hits-only plane fit as the seed where it exists (hits_seed_features).
+    --opt counts=1: hit flag and log1p(mu) per detector as inputs; --opt trig_only=1: train on the triggered rows only
+    (only they have the hits-only seed, and only they are scored); --opt zero_last=1: start exactly at the seed."""
+    name = "seed_hits"
+
+    def _feat(self, b):
+        return hits_seed_features(b, self.opts.get("counts", "0") == "1")
+
+    def extra(self, b):
+        return self._feat(b)[0]
+
+    def predict(self, model, b):
+        e, d, _ = self._feat(b)
+        out = model(torch.cat([reltime_features(raw_inputs(b), 1.0), e], -1))
+        return torch.cat([d + self.SCALE * out[:, :3], out[:, 3:]], -1)
+
+    def fit(self, model, train, val, log):
+        if self.opts.get("trig_only", "0") == "1":
+            train = take(train, torch.nonzero(triggered(train)).squeeze(1))
+            print(f"training on the {len(train['E'])} triggered rows only", flush=True)
+        return super().fit(model, train, val, log)
