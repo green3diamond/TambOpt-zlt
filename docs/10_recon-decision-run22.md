@@ -77,7 +77,7 @@ The 15 fixed layouts, share of all showers within 0.5° [%] (nearest-point input
 | Kernel | nearest point per species, energy weight 1, that point's lag, no noise (as B was trained); soft edge of ±5 m at the point's width (`TAMBOPT_KERNEL_NEAREST_SOFT=5`), see below |
 | Reconstruction | B, frozen (`scripts/paper2/variant_recon.py`, `--recon-type variant`) |
 | Utility | (at least 3 detectors with 1 or more expected particles) × angle reward centred on 0.25° (width 0.1°, no tail); first choice was the Poisson trigger probability × reward at 1°, replaced, see "Utility" below |
-| Optimizer | Adam, lr 10, 5,120 showers per step, plateau schedule and 10,240 scoring showers as run 21, up to 2,000 steps |
+| Optimizer | Adam, lr 10, 5,120 showers per step, per-shower gradient clipping at the 75th percentile of the active showers, plateau schedule and 10,240 scoring showers as run 21, 400 steps for now |
 
 Known risk: with this kernel a detector's energy is a step function of its position, so the trigger term may give
 little gradient. A gradient check runs before the long runs.
@@ -122,10 +122,66 @@ No long run was started.
 
 ## Remedies for the angle-term gradient
 
-Pending: per-shower gradients (`grad_per_shower.py`, analysis `grad_per_shower_ana.py`) with the chosen 0.25°
-utility and the soft edge, to test (1) no gradient through the seed for showers whose fit is unstable
-(`TAMBOPT_SEED_CUT`) and (2) clipping the gradient per shower or per sub-batch of 8 showers. The gradient check above
-was made with the first-choice utility.
+Per-shower gradients (`scripts/paper2/grad_per_shower.py`, analysis `grad_per_shower_ana.py`): one backward pass per
+shower, with the chosen 0.25° utility and the soft edge, grid start, two batches of 5,120 symbolic showers, each also
+with the seed detached. The batch gradient is the mean of the per-shower gradients, so every remedy below is evaluated
+exactly from the stored arrays (`tmp_rings/run22/ps025_grid_{A,B}.npz`).
+
+Findings, grid start:
+- The 10 largest of 5,120 showers carry essentially 100 % of the batch gradient. Per-shower gradient norm: median
+  2.5e-9, 90th percentile 0.4, 99th 5.5, maximum 12,300.
+- 61.5 % of showers have no gradient: the reward at 0.25° has no tail.
+- Unmodified, the two batches do not agree (cosine 0.00) and differ in size by a factor of 3.4.
+- The outliers have several causes (41 % of the top 1 % have a seed completed close to grazing, 18 % nearly coplanar
+  hits, 12 % three-hit showers), so no single rule on the seed's fit removes them.
+
+Variants (clip p q: each shower's gradient clipped to the q-th percentile of the per-shower norms; clip cp q: the same
+per sub-batch of 8 showers; cut: no gradient through the seed for showers matching the rule):
+
+| Variant | \|g\| A | \|g\| B | cos(A, B) | same sign [%] | per-detector cos | showers changed [%] | cos to trigger-only | \|trigger-only\| / \|g\| |
+|---|---|---|---|---|---|---|---|---|
+| base | 2.4 | 8.22 | -0.00 | 50 | -0.02 | 0.0 | 0.02 | 0.0034 |
+| clip p 80 | 0.000104 | 0.00016 | 0.54 | 62 | 0.50 | 20.0 | 0.11 | 79 |
+| clip p 90 | 0.00248 | 0.00245 | 0.42 | 61 | 0.43 | 10.0 | 0.10 | 3.3 |
+| clip p 95 | 0.00497 | 0.00488 | 0.33 | 56 | 0.27 | 5.0 | 0.09 | 1.7 |
+| clip p 99 | 0.0118 | 0.0104 | 0.08 | 48 | -0.08 | 1.0 | 0.11 | 0.7 |
+| clip cp 80 | 0.00668 | 0.00604 | 0.17 | 55 | 0.30 | 20.0 | 0.07 | 1.2 |
+| clip cp 95 | 0.0134 | 0.0116 | 0.02 | 49 | 0.07 | 5.0 | 0.12 | 0.62 |
+| cut disc<0.05 + clip p 95 | 0.00374 | 0.00378 | 0.41 | 54 | 0.22 | 22.5 | 0.11 | 2.2 |
+| cut disc<0.05 + clip p 99 | 0.00891 | 0.00878 | 0.11 | 52 | 0.08 | 22.5 | 0.10 | 0.93 |
+| cut disc<0.2 + clip p 99 | 0.00386 | 0.00438 | 0.05 | 54 | 0.18 | 59.6 | 0.17 | 2.1 |
+| cut all | 0.00537 | 0.00438 | 0.02 | 44 | -0.07 | 100.0 | 0.41 | 1.5 |
+| cut disc<0.05 | 2.4 | 8.22 | -0.00 | 52 | 0.12 | 22.5 | 0.02 | 0.0034 |
+| cut disc<0.2 | 0.0113 | 0.0129 | 0.64 | 55 | 0.18 | 59.6 | 0.24 | 0.73 |
+| cut cond<1e-4 | 0.0204 | 0.0156 | -0.41 | 53 | 0.17 | 20.3 | 0.14 | 0.41 |
+| cut mid<1e-2 | 0.03 | 0.016 | -0.44 | 50 | -0.01 | 9.2 | 0.10 | 0.28 |
+| cut nuse<=3 | 0.0212 | 8.22 | 0.01 | 50 | -0.14 | 11.6 | 0.15 | 0.39 |
+| cut disc<0.05 + clip s 10 | 9.28e-09 | 1.23e-08 | 0.82 | 64 | 0.59 | 39.0 | 0.15 | 8.9e+05 |
+| cut cond<1e-4 + clip s 10 | 9.57e-09 | 1.27e-08 | 0.87 | 62 | 0.51 | 39.0 | 0.17 | 8.6e+05 |
+| cut all + clip s 10 | 7.3e-10 | 8.31e-10 | 0.15 | 52 | 0.14 | 100.0 | 0.30 | 1.1e+07 |
+
+- **Remedy 1 (no gradient through unstable fits)** does not work with a narrow rule; only cutting the seed gradient
+  for the 60 % of showers with disc < 0.2 gives agreement between the batches.
+- **Remedy 2 as first proposed (clipping per sub-batch of 8)** does not work: one shower dominates its sub-batch.
+- **Clipping per shower works**: at the 90th percentile the batches agree in size within 1 % and in direction with
+  cosine 0.42, and the trigger-only gradient is 3.3 times the clipped gradient, so the trigger term carries weight.
+- Centre start: per-shower jobs not complete when the runs were submitted.
+
+**Decision (user, 2 Dec): optimize with per-shower clipping.** Implemented in `scripts/04_optimize_lbfgs_kernel.py`
+(`--clip-shower-pct`, `pool_utility_clipped`): one pass without gradients for the per-shower utilities, then one
+backward pass per active shower (utility above 1e-6), each shower's gradient clipped to a percentile of the active
+showers' norms. The percentile is taken over the active showers so that it also works where few showers trigger: 75 %
+of the active showers corresponds to the 90th percentile of all showers on the grid (38.5 % active). A two-step smoke
+run (256 showers) clipped 9 % of the showers and ran at 8-9 s per step, about 3 minutes per step at 5,120 showers.
+
+## Run 22 as submitted
+
+`slurm/run22_submit.sh opt 400` (2 Dec, 16:15): grid and centre start, 400 steps, gpu_requeue, chains of 3 jobs of
+10 h (jobs 65647382-65647391), settings of the table in "Run 22: optimization with B" plus `--clip-shower-pct 75`,
+plateau schedule and 10,240 scoring showers as run 21, checkpoint every 10 steps. Output folders
+`21_malata_symbolic/test_v6_run_04_optimize_lbfgs_kernel_run22_reconB_hit3_th0p25_nearsoft5_clip75_lr10_{grid,center}_b5120`.
+In the smoke run (256 showers, lr 10) the scoring-set utility fell from 2.20 to 1.46 in two steps; with 256 showers
+this is not conclusive, the first scoring points of the real runs (every 25 steps) will show.
 
 ## Soft edge on the fixed layouts
 
