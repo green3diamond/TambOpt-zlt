@@ -95,6 +95,8 @@ else:
     n_ev = min(n_ev, pool.n)
     clouds, bws, prim, frames = pool.load(0, n_ev)
 N = prim.shape[0]
+if os.environ.get("FRAMES_OUT"):                         # shower frames (origin, axis, transverse axes) in the dump order,
+    np.save(os.environ["FRAMES_OUT"], frames.cpu().numpy())    # for ana_fit_hits.py --tnoise
 print(f"{N} held-out showers", flush=True)
 CH = 32
 

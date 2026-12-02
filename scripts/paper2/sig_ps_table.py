@@ -9,7 +9,7 @@ Per layout, over ALL showers of the set (a shower without >= 3 hits or without a
 
     python scripts/paper2/sig_ps_table.py <ps dir> <loge.npy> [title]
 """
-import glob, os, sys
+import glob, os, re, sys
 import numpy as np
 
 D, LE = sys.argv[1], np.load(sys.argv[2])
@@ -23,14 +23,22 @@ LAB = dict(grid="grid", ugrid="uniform grid", centre="centre blob", disk_r400="d
            tri33_r10="triplets r 10 m", tri33disk_R150_r25="triplets in disk 150 m", r21_grid="run 21 (grid start)",
            r21_center="run 21 (centre start)", opt_swgotrig_l0p3_k3_a2_lr10_grid_b2048="run 20 (grid start)",
            opt_swgotrig_l0p3_k3_a2_lr10_center_b2048="run 20 (centre start)")
+HYB = ((r"core(\d+)_(\d+)_grid(\d+)", "core {0} m ({1}) + grid ({2})"), (r"core(\d+)_(\d+)_disk(\d+)", "core {0} m ({1}) + disk {2} m"),
+       (r"graded_R(\d+)", "graded spiral {0} m"), (r"clu(\d+)x(\d+)_r(\d+)_grid(\d+)", "{0} clusters of {1}, r {2} m + grid ({3})"),
+       (r"clu(\d+)x(\d+)_r(\d+)", "{0} clusters of {1}, r {2} m"))          # make_hybrids.py names
 R = {os.path.basename(f)[:-4]: np.load(f) for f in sorted(glob.glob(f"{D}/*.npz"))}
+for k in R:
+    for pat, lab in HYB:
+        mm = re.fullmatch(pat, k)
+        if mm and k not in LAB:
+            LAB[k] = lab.format(*mm.groups())
 R = {k: v for k, v in R.items() if k in LAB or not k.startswith("opt_")}
 assert "grid" in R, "no grid"
 N = len(LE)
 assert all(len(v["a"]) == N for v in R.values()), "shower count mismatch"
 use = [i for i in range(3) if (BIN == i).sum() >= MIN_BIN]
 idx = np.random.default_rng(0).integers(0, N, (NBOOT, N))
-names = [k for k in LAB if k in R] + sorted(k for k in R if k not in LAB)
+names = [k for k in LAB if k in R] + sorted(k for k in R if k not in LAB)   # fixed, run 20 / 21, then hybrids
 
 
 def share(w):
