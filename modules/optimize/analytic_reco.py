@@ -43,6 +43,11 @@ MODEL = os.environ.get("TAMBOPT_ANA_MODEL", "tdr")
 LL = MODEL == "llhama"
 PLANE_SIGMA_M = 15.0
 T_SIGMA_0, T_SIGMA_SLOPE, T_SIGMA_RPOW = 0.00471, 3.3315e-6, 1.8
+if os.environ.get("TAMBOPT_ANA_TSIGMA"):                     # "s0,k,p": timing sigma^2 = s0^2 + k^2 (r^2)^p [us, m]
+    T_SIGMA_0, T_SIGMA_SLOPE, T_SIGMA_RPOW = (float(v) for v in os.environ["TAMBOPT_ANA_TSIGMA"].split(","))
+# front delay a (r / 1 km)^p, a in us at 1 km; p = 2 is TamboDirReco / LlhamaFit (a r^2, a in us/km^2). The raw
+# CORSIKA 8 showers give p ~ 1.45 (scripts/diagnostics/c8_raw_time_noise.py).
+DELAY_POW = float(os.environ.get("TAMBOPT_ANA_DELAY_POW", "2.0"))
 BARRIER_PLANE, BARRIER_TIMING = 1.0e8 / 15.0 ** 2, 2.5e4
 
 C_LIGHT = 299.792458          # m / us
@@ -98,6 +103,11 @@ def plane_cost(th, ph, t0, x, t, n, hit, n_plane):
     return _penalty(d, n_plane) * ((resid ** 2 / sig2) * hit).sum(-1)
 
 
+def _front(r2):
+    """shape of the front delay in m^2 (multiplied by a in us/m^2): r^2, or 1 km^2 (r / 1 km)^p"""
+    return r2 if DELAY_POW == 2.0 else KM ** 2 * (r2.clamp(min=1e-6) / KM ** 2) ** (DELAY_POW / 2)
+
+
 def timing_cost(th, ph, t0, a, core, x, t, n, hit, n_plane):
     """a in us/m^2; core (B, 3) any point on the axis."""
     d = dir_vec(th, ph)
@@ -107,8 +117,8 @@ def timing_cost(th, ph, t0, a, core, x, t, n, hit, n_plane):
     delay = (t - t0[:, None]) - (x * d[:, None]).sum(-1) / C_LIGHT
     if LL:
         sig2 = T_SIGMA_0 ** 2 + T_SIGMA_SLOPE ** 2 * r2.clamp(min=0) ** T_SIGMA_RPOW
-        return (((delay - a[:, None] * r2) ** 2 / sig2) * hit).sum(-1) + _barrier(d, n_plane, BARRIER_TIMING)
-    chi = (delay - a[:, None] * r2) ** 2 * n                 # sigma_t = 1 us / sqrt(n)
+        return (((delay - a[:, None] * _front(r2)) ** 2 / sig2) * hit).sum(-1) + _barrier(d, n_plane, BARRIER_TIMING)
+    chi = (delay - a[:, None] * _front(r2)) ** 2 * n                 # sigma_t = 1 us / sqrt(n)
     return _penalty(d, n_plane) * (chi * hit).sum(-1)
 
 
