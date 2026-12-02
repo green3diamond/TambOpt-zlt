@@ -9,6 +9,8 @@ inputs. Plan: `docs/08_recon-validation-plan.md`. Files: `tmp_rings/symscore/sig
   network tested: 35 % of triggered showers within 0.5°, against 4.9 % for the control network.
 - The plane-fit seed with a learned correction and the angle loss is the best network (21.3 % within 0.5°), but it
   was seeded with a weaker fit and stays below the hits-only fit.
+- That network is slightly ahead of the analytical fit (LlhamaFit v1: 17.5 % within 0.5°); the hits-only plane fit is
+  ahead of both.
 - The angle loss helps on its own (+3.5 points at 0.5°). Detector height does not help clearly. Small networks are
   worse, and Gauss-Newton gives no gain over Adam.
 - Not done: a network seeded with the hits-only fit; the 15-layout tables for any variant.
@@ -61,6 +63,23 @@ Analytical fit on the same rows (LlhamaFit v1, hits μ ≥ 1, `scripts/paper2/an
 The hits-only plane fit is ahead of LlhamaFit v1 at every cut, and the best network is slightly ahead of it at 0.25°
 and 0.5°. LlhamaFit starts from the same kind of plane fit and then adds the delay term a r² around the centre of the
 hits; on these inputs that step makes the result worse.
+
+## With and without correction, and against the analytical fit
+
+Same validation rows, triggered showers:
+
+| Reconstruction | Median [°] | ≤ 0.25° [%] | ≤ 0.5° [%] | ≤ 1° [%] |
+|---|---|---|---|---|
+| plane fit alone (all timed, weight min(μ, 10)) | 5.13 | 10.6 | 15.1 | 20.7 |
+| the same plane fit + learned correction (angle loss) | 1.49 | 11.9 | 21.3 | 37.6 |
+| LlhamaFit v1 (hits only) | 1.71 | 6.6 | 17.5 | 35.4 |
+| plane fit alone, hits only | 1.03 | 25.2 | 35.3 | 49.5 |
+
+- The correction mostly repairs the bad fits: the median falls from 5.1° to 1.5° and the share within 1° nearly
+  doubles. It adds little at 0.25° (10.6 to 11.9 %): showers the plane fit already gets right are not made more
+  precise.
+- The corrected network is ahead of LlhamaFit v1 at 0.25° and 0.5° (11.9 against 6.6 %, 21.3 against 17.5 %).
+- The hits-only plane fit, with no correction, is ahead of everything. A correction on top of it has not been run.
 
 ## Test 1: angle loss (`recon-t1-angle-loss`, 3c84c5c)
 
