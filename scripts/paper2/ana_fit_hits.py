@@ -12,6 +12,8 @@ triggered selection is then >= 3 such hits. The dumped times keep the noise of t
 times from the raw CORSIKA 8 model of scripts/diagnostics/c8_raw_time_noise.py:
   T = t_plane + S m(r, depth) Q_r(1 - (1 - u)^(1 / n)) + N(0, jitter),  n = the detector's particle count (>= 1),
 r and depth from the shower frames (score_all.py FRAMES_OUT, same shower order); same draws for every layout.
+--tnoise0: the same model without its random parts (u = 0.5: the median first-of-n lag; S = 1; no jitter): the delay
+of the shower front alone.
 """
 import argparse, json, os, sys
 import numpy as np, torch
@@ -21,6 +23,7 @@ from modules.optimize import analytic_reco as AR  # noqa: E402
 ap = argparse.ArgumentParser()
 ap.add_argument("out"); ap.add_argument("version", choices=list(AR.RUNS)); ap.add_argument("hits", nargs="+")
 ap.add_argument("--ps", default=""); ap.add_argument("--poisson", type=int, default=None)
+ap.add_argument("--tnoise0", action="store_true")
 ap.add_argument("--tnoise", default=""); ap.add_argument("--frames", default=""); ap.add_argument("--tseed", type=int, default=1)
 ap.add_argument("--batch", type=int, default=32)          # score_all.py's CH: L-BFGS shares its line search per batch
 args = ap.parse_args()
@@ -41,6 +44,8 @@ def raw_times(H):
     rng = np.random.default_rng(args.tseed)
     n = np.maximum(np.round(H["n"].numpy().astype(np.float64)), 1.0)
     u = rng.random(r.shape)
+    if args.tnoise0:
+        u = np.full(r.shape, 0.5)
     pg, rc = TN["p_grid"], TN["r_c"]
     dep = TN["depth_first_plane"] + float(TN["first_plane_m"])
     lp = np.log(np.clip(-np.expm1(np.log1p(-u) / n), pg[0], pg[-1]))
@@ -54,6 +59,8 @@ def raw_times(H):
             x[mk] = np.exp(np.interp(lp[mk], np.log(pg), np.log(TN["q"][k])))
     S = np.exp(float(TN["sig_S"]) * rng.standard_normal((N, 1)))
     lag = m * S * x + float(TN["jitter_ns"]) * rng.standard_normal(r.shape)
+    if args.tnoise0:
+        lag = m * x
     t = H["t"].double().numpy()
     return torch.as_tensor(np.where(t > 0, np.maximum(t + lag * 1e-3, 1e-9), 0.0)).to(H["t"].dtype), r, lag
 for f in args.hits:
