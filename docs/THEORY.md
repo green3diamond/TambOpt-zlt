@@ -137,7 +137,7 @@ was at step 0 in both runs. `swgo_trigger` from the centre start reaches the gri
   --min-angle-b 30 --n-events 421200 --group plane45s12 --seed 19`.
 - 421,200 showers (5 % held out), 100 detectors (~1.2 km apart on a grid), recon `reltime1`.
 - Findings: even coverage wins under the two-tier utility; with a trigger (`swgo_trigger` check) the best is a
-  1–2 km disk (`docs/swgo-clustering-and-counting.md` § 5).
+  1–2 km disk (`docs/01_swgo-clustering-and-counting.md` § 5).
 
 **Malata (the real site).** `data/malata.h5`, group `malata`, 266 detector faces; site-local ENU with origin at the
 mesh `location` (lon −71.97°, lat −15.58°); bbox North [−956, 716], East [−499, 777], Up [2748, 3712] m (~1.4 km).

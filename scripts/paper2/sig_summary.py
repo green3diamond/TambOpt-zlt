@@ -1,4 +1,4 @@
-"""Cross-test summary of the structure-utility tests (docs/structure-utility-test.md): share of ALL showers within
+"""Cross-test summary of the structure-utility tests (docs/06_structure-utility-test.md): share of ALL showers within
 1 deg and within 0.5 deg per layout and test, from the per-shower fit results (ana_fit_hits.py --ps), markdown.
 
     python scripts/paper2/sig_summary.py [tmp_rings/symscore/sig]

@@ -144,7 +144,7 @@ optimizations and scoring; it is left for future work.
   3-4 km e+- are comparable to muons: all charged ~700-1,000 /m^2/s (rough estimate), so the current rate is ~2x high,
   less on tilted panels. Paper 2: keep 1,826 as a conservative upper bound (above TAMBO's altitude; **added** 24 Nov to the Background paragraph, cited as DORIGO2025116934, check vs HAP-2024-004); quote the muon-rate
   rescoring as the lower bound. 1 us results barely depend on the rate; 10 us results do strongly. Muon-only
-  rescoring: `docs/background_rate_muon_rescore.md`.
+  rescoring: `docs/03_background_rate_muon_rescore.md`.
 
 - **How area, shower energy and background rate combine** (vs TamboSim):
 
@@ -249,7 +249,7 @@ Trig. 5° P from grid and from centre, paper settings, stopped at step 375. Its 
 on flow-matching (run 20 held-out, 5,000), CORSIKA 8 (test, 2,798) and symbolic (5,000, at the flow-matching
 primaries) showers. DeepSets is run 20's recon (CORSIKA 8: the fine-tuned one); LlhamaFit v1 / v3 fit the same hits.
 Triggered: >= 3 detectors with mu >= 1. "All" = triggered and within θ, over all showers. Details and files: branch
-symbolic-score, `docs/symbolic-score-test.md`, `scripts/paper2/r21_table.py`.
+symbolic-score, `docs/05_symbolic-score-test.md`, `scripts/paper2/r21_table.py`.
 
 #### Trigger share [% of all showers]
 
@@ -324,7 +324,7 @@ effect on the utility studied.
   - upper bound: the paper-2 default, 1,826 /m^2/s (SWGO's all-particle rate at ~4.8 km), stated as conservative in
     paper 2 (24 Nov);
   - lower bound: the cosmic-muon rate at 3-4 km, 400 /m^2/s, matching Malata's altitude (rescoring 23 Nov,
-    `docs/background_rate_muon_rescore.md`). 1 us: accuracy loss roughly halves; 10 us: layouts keep 15-19 % within
+    `docs/03_background_rate_muon_rescore.md`). 1 us: accuracy loss roughly halves; 10 us: layouts keep 15-19 % within
     1° instead of ~3 %; layout ranking unchanged, no re-optimization needed.
   - **Open**: no altitude scaling in the code; the muon energy spectrum is the sea-level one; the all-charged rate at
     Malata (~700-1,000 /m^2/s, rough) lies between the two bounds.
