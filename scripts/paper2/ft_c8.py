@@ -5,7 +5,8 @@ Showers are placed like score_all.corsika_events: each at the decay vertex of th
 direction (kept within 3 deg), own direction and energy. Per step: B showers, one layout drawn from the stage-1
 strategy zoo (modules/layouts/strategies.py, random strategy), noise-free kernel (Stage 4's BatchKernel) -> recon
 inputs (x, y, log E, log T) -> Stage 3's per-axis loss. Starts from <RECON_FOLDER>_deepsets; writes
-<OUT>/recon.pt (best validation on 5 % held-out training showers, fixed layouts).
+<OUT>/recon.pt (best validation on 5 % held-out training showers, fixed layouts). FT_START=<recon dir> starts from
+another recon; the kernel and time-model environment variables (TAMBOPT_KERNEL_NEAREST, TAMBOPT_TIME_MODEL) apply.
 
     python ft_c8.py <out_dir> [n_showers] [epochs]
 Run under the run's guard (run 19: slurm/run19_guard.sh, run 20: slurm/run20_guard.sh).
@@ -89,8 +90,9 @@ def inputs(idx, xy):
 
 
 VAL_LAYOUTS = [layout(np.random.default_rng(1000 + i)) for i in range(8)]   # fixed validation layouts
-_, recon = load_models(dev, recon_dir=C.RECON_FOLDER + "_deepsets", with_fnn=False)
-src = torch.load(os.path.join(C.RECON_FOLDER + "_deepsets", "recon.pt"), map_location="cpu", weights_only=False)
+START = os.environ.get("FT_START", C.RECON_FOLDER + "_deepsets")   # recon to start from (default: the run's recon)
+_, recon = load_models(dev, recon_dir=START, with_fnn=False)
+src = torch.load(os.path.join(START, "recon.pt"), map_location="cpu", weights_only=False)
 recon.requires_grad_(True)
 opt = torch.optim.AdamW(recon.parameters(), lr=LR, weight_decay=0.03)
 
