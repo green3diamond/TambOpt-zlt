@@ -68,13 +68,13 @@ for s in range(len(C.SPECIES_NAMES)):
 
 # as the kernel sees them: each point is a ring of radius |t1| around the axis, in the plane perpendicular to it at
 # its depth; the N_RING brightest points of each shower (all species), each drawn at N_PHI angles
-N_RING, N_PHI = 250, 120
+N_RING, N_PHI = 250, 360
 phi = np.linspace(0, 2 * np.pi, N_PHI, endpoint=False)
 for k in list(pts):
     q = np.concatenate(pts[k]); q = q[np.argsort(-q[:, 2])[:N_RING]]
     p, d, e1, e2 = fr[k, 0:3], fr[k, 3:6], fr[k, 6:9], fr[k, 9:12]
     off = q[:, 0, None, None] * (np.cos(phi)[None, :, None] * e1 + np.sin(phi)[None, :, None] * e2)
-    pts[k] = [(p + q[:, 1, None, None] * d + off).reshape(-1, 3)]
+    pts[k] = p + q[:, 1, None, None] * d + off                     # (N_RING, N_PHI, 3): one ring per row
 
 # drawing: the earlier figure's panel (05_paper_figures.make_detector_panel before e8b7487), with its helpers
 # opt_plotting.mountain_enu / draw_detectors_enu_3d and geometry_plots.tidy_3d_axes; detectors coloured by the
@@ -86,8 +86,8 @@ sys.path.insert(0, f"{R}/plots/lib"); sys.path.insert(0, f"{R}/plots")
 optplt, gp = _lib("opt_plotting"), _lib("geometry_plots")
 mtn_enu = optplt.mountain_enu(mountain)
 surf_cpu = surface.to("cpu")
-ctr = mtn_enu.mean(axis=0); view_r = 1500.0
-up_lo, up_hi = mtn_enu[:, 2].min() - 300.0, mtn_enu[:, 2].max() + 300.0
+ctr = mtn_enu.mean(axis=0); view_r = 2200.0
+up_lo, up_hi = mtn_enu[:, 2].min() - 800.0, mtn_enu[:, 2].max() + 1500.0
 in_view = lambda P: ((np.abs(P[:, 0] - ctr[0]) <= view_r) & (np.abs(P[:, 1] - ctr[1]) <= view_r)
                      & (P[:, 2] >= up_lo) & (P[:, 2] <= up_hi))
 e_det, n_det = x.cpu().numpy(), y.cpu().numpy()
@@ -105,15 +105,11 @@ fig, axes = plt.subplots(1, 3, figsize=(7.0 * 3, 6.6), squeeze=False, subplot_kw
 fig.subplots_adjust(left=0.07, right=0.89, bottom=0.12, top=0.93, wspace=0.08)
 legend_ax = None
 for k, (ax, i) in enumerate(zip(axes.flat, pick)):
-    ax.scatter(mtn_enu[:, 0], mtn_enu[:, 1], mtn_enu[:, 2], s=3, c="#DDD6C9", alpha=0.6, depthshade=False,
-               label="mountain")
-    P = np.concatenate(pts[k]); P = P[in_view(P)]
+    Rk = pts[k]; whole = in_view(Rk.reshape(-1, 3)).reshape(Rk.shape[:2]).all(1)   # only rings fully in view
+    P = Rk[whole].reshape(-1, 3)
     if len(P):
-        ax.scatter(P[:, 0], P[:, 1], P[:, 2], s=1.0, c="tab:green", alpha=0.35, linewidths=0, depthshade=False,
+        ax.scatter(P[:, 0], P[:, 1], P[:, 2], s=1.0, c="#138a36", alpha=0.45, linewidths=0, depthshade=False, rasterized=True,
                    label="shower cloud (rings)")
-    pdec = np.asarray(meta.positions[i], dtype=float)
-    if in_view(pdec[None])[0]:
-        ax.scatter(*pdec, c="red", s=110, marker="*", depthshade=False, label="decay vertex")
     c = cnt[i]; live = c > 0.001
     ax.scatter(e_det[~live], n_det[~live], up_det[~live], s=26, c="dimgray", marker="^", depthshade=False,
                label="no signal")
@@ -137,7 +133,7 @@ cb.set_label("counts"); cb.ax.tick_params(labelsize=13)
 if legend_ax is not None:
     handles, labels = legend_ax.get_legend_handles_labels()
     from matplotlib.lines import Line2D
-    sub = {"shower cloud (rings)": Line2D([], [], marker="o", ls="", ms=6, mfc="none", mec="tab:green"),
+    sub = {"shower cloud (rings)": Line2D([], [], marker="o", ls="", ms=6, mfc="none", mec="#138a36"),
            "signal": Line2D([], [], marker="^", ls="", ms=9, color=matplotlib.cm.plasma(0.65), mec="none"),
            "no signal": Line2D([], [], marker="^", ls="", ms=9, color="dimgray"),
            "mountain": Line2D([], [], marker="o", ls="", ms=5, color="#DDD6C9")}

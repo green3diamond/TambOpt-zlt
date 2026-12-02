@@ -16,7 +16,7 @@ ap.add_argument("--sites", default="/n/holylfs05/LABS/arguelles_delgado_lab/Ever
 A = ap.parse_args()
 D = A.sites
 DET = dict(s=26, color="#b026ff", edgecolors="#4b0a73", linewidths=0.5, marker="^", depthshade=False)
-sites = (("Malata", np.load(D + "malata.npz")["tris"], np.load(D + "ugrid_malata.npz"), 1.0, "m"),
+sites = (("Malata", np.load(D + "malata.npz")["tris"], np.load(D + "ugrid_malata.npz"), 1e3, "km"),
          ("12 km plane", np.load(D + "plane.npz")["tris"], np.load(D + "ugrid_plane.npz"), 1e3, "km"))
 plt.rcParams.update({"font.size": 12, "axes.labelsize": 13, "axes.titlesize": 13})
 fig = plt.figure(figsize=(12.5, 5.6))
