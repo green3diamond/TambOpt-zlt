@@ -52,6 +52,16 @@ Plane fit alone, no network (same validation rows, triggered showers):
 | all timed, weight min(μ, 10) (the seed used in test 4) | 5.13 | 10.6 | 15.1 | 20.7 |
 | hits only (μ ≥ 1) | 1.03 | 25.2 | 35.3 | 49.5 |
 
+Analytical fit on the same rows (LlhamaFit v1, hits μ ≥ 1, `scripts/paper2/anafit_cache_rows.py`):
+
+| Fit | Median [°] | ≤ 0.25° [%] | ≤ 0.5° [%] | ≤ 1° [%] |
+|---|---|---|---|---|
+| LlhamaFit v1 | 1.71 | 6.6 ± 0.5 | 17.5 ± 0.8 | 35.4 ± 1.0 |
+
+The hits-only plane fit is ahead of LlhamaFit v1 at every cut, and the best network is slightly ahead of it at 0.25°
+and 0.5°. LlhamaFit starts from the same kind of plane fit and then adds the delay term a r² around the centre of the
+hits; on these inputs that step makes the result worse.
+
 ## Test 1: angle loss (`recon-t1-angle-loss`, 3c84c5c)
 
 - Loss: mean(1 - d / sqrt(angle² + d²)) + 0.1 × current loss (`rv_angleloss.py`); same network and start as the
@@ -95,7 +105,5 @@ Plane fit alone, no network (same validation rows, triggered showers):
 ## Open
 
 - Seed the network with the hits-only plane fit, angle loss, and compare with that fit alone.
-- Compare the hits-only plane fit with LlhamaFit v1 on the same rows (v1 reaches 44 % of triggered showers within 1°
-  on the grid in doc 07's table; the plane fit reaches 49.5 % here, on other layouts).
 - 15-layout tables (share of all showers) for the best variant and for the hits-only plane fit.
 - The hits-only fit numbers come from the test 4 run and have not been cross-checked independently.
