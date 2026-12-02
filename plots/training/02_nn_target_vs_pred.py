@@ -670,7 +670,7 @@ def _recon_target_pred_kernel(recon, primary, xy, val_idx):
     reflects recon's OWN reconstruction quality against ground-truth physics,
     decoupled from any surrogate error -- the honest "how good is recon,
     period" number, and the one comparable to Part A's analytic-reconstruction
-    baseline in docs/stage3-analytic-validation.md.
+    baseline in docs/stage3-analytic-validation.md (removed 2 Dec 2026, in git history).
 
     `load_kernel_responses` lives in `03_train_recon_deepsets.py`, which
     starts with a digit and so cannot be `import`ed by name -- loaded by

@@ -1,10 +1,13 @@
 # SWGO clustering, particle counting and triggers vs TambOpt (2026-10-22)
 
+Record of the run 19 (12 km plane) tests of 22 Oct 2026. The status and cancelled-job sections were removed on
+2 Dec 2026; the current results are in the papers.
+
 Sources: `~/tambo/SWGOLO` (`SWGOLO7.ipynb`, `swgolo148.cpp`); Dorigo et al., arXiv 2310.01857 (Nucl. Phys. B 1017
 (2025) 116934); run 19 counting tests in `<run 19>/diagnostics/counting/`.
 
 **Disclaimer.** Every result with counted inputs ("counting" columns, § 3–4) uses the run 19 recon, trained only on
-noise-free kernel inputs; no recon trained on counted inputs exists (the zoo fine-tune 54580014 was cancelled, § 7). These numbers are
+noise-free kernel inputs; no recon trained on counted inputs exists (the zoo fine-tune 54580014 was cancelled). These numbers are
 lower bounds, and the layout rankings under counting may change once the recon is retrained. Results without counting
 use the recon on the inputs it was trained for.
 
@@ -222,72 +225,3 @@ Best disk (triggered and within 5°) by area:
 - More area spreads the best layout out (whole plane at 200 m²: 4.5 km disk ≈ grid), towards even coverage, not a
   donut. Detector area alone does not give SWGO's donut; the remaining difference is the geometry (SWGO cores uniform
   beyond a compact array; here showers selected by axis distance on a tilted plane, km-long footprints).
-
-## 6. Status and open (2026-10-22)
-
-**Stage 4 with the SWGO-like objective**
-
-Branch `swgo-trigger` (commit df7ae14, worktree `.claude/worktrees/swgo-trigger`). `TAMBOPT_UTILITY=swgo_trigger`: per shower r_b × (g + 0.3 (1 − g) q), g = soft within
-5°, q the two-tier partial credit; r_b = P(≥ 3 detectors with ≥ 1 particle), exact Poisson-binomial over
-p_i = 1 − e^(−μ_i) (`counting.trigger_prob`; the sampled trigger rate in expectation, smooth). μ_i = expected detected
-particles at the detector's distance from the axis, with gradients, scaled to `TAMBOPT_TRIG_AREA` m²; a shower that
-does not trigger scores 0. Recon input unchanged (noise-free), so the current recon is used as trained. Options
-`TRIG_K`, `TRIG_AREA`, `TRIG_ENERGY` (`kernel_opt_run19.sh … swgotrig`). Tests: trigger_prob vs Poisson draws, gradient.
-Smoke (54634710, 30 steps from the grid): runs, 2.5 s/step, 3 % of showers trigger (as in the check).
-
-| Jobs (gpu_requeue) | Start | Area | Steps × showers | Expected if the objective works |
-|---|---|---|---|---|
-| 54634922 `swgotrig_grid_a2` | grid | 2 m² | 5,000 × 2,048 | contracts towards a ~1.5 km disk |
-| 54634923 `swgotrig_center_a2` | centre | 2 m² | 5,000 × 2,048 | expands to ~1.5 km |
-| 54634924 `swgotrig_grid_a20` | grid | 20 m² | 5,000 × 2,048 | ~2–3 km disk (whole plane) |
-
-Risk: from the grid only ~3 % of showers trigger, so the trigger gradient is weak and Adam may random-walk (run 19).
-
-**Open:**
-- The three `swgotrig` runs above: do they contract to a ~1.5 km disk? Then score the result as in § 5.
-- Recon fine-tuned on counted inputs, only on triggered rows (≥ 3 detectors hit) of site-density layouts.
-- Counted results vs shower energy.
-- Gradient direction check on the kernel grid runs.
-- √2·|t1| ring radius (branch `ring-sqrt2`): new run folder, Stage 1 relabel, recon retrain.
-- Calibration from π⁻ showers only.
-
-**Code state:**
-- `bg-kernel-units`: not pushed, not merged; free to merge (the `ko19x` jobs that needed the old main checkout are
-  cancelled).
-- `ring-sqrt2`: 1 commit on top of `bg-kernel-units`, not pushed.
-- `swgo-trigger`: 1 commit on top of `bg-kernel-units` (the swgo_trigger utility), not pushed.
-- Main checkout, uncommitted: lit-threshold option (`score_all.py`, `analyze.py`, `detector_count_grid.py`),
-  best-per-family and triplet-split figures, `e_distribution.py`, two slurm scripts. The summary deck builder lives in
-  `detector_optimization_v6/figures/` (outside the repo).
-- Housekeeping: old worktree `.claude/worktrees/r19-nandebug`.
-
-## 7. Cancelled jobs (2026-10-22)
-
-Cancelled before they started (none had run):
-
-| Jobs | What | Why cancelled |
-|---|---|---|
-| 54580014 → 54580015 `r19_count_ft`, `r19_count_rescore` | Fine-tune the recon on counted inputs (rows of the 12 km zoo), then rescore | Most rows have 0–2 hits (~3 % reach 3 detectors), so it would mostly learn the prior; replaced by the swgo_trigger optimisation with the current recon |
-| 54580013 `r19_count_score` | Counting scores of all run 19 layouts with the current recon | A lower bound only (recon not trained on counted inputs); 54580015 rescores the same with the fine-tuned recon |
-| 16 `ko19x_{ker,sur}_{grid,center}_l{0,0p3}_bg{1000,10000}` | Noise-aware optimisations (two-tier λ 0 / 0.3, kNN gate, 1 / 10 µs background), kernel and surrogate | Same objective that only finds the grid (§ 5); old background units; likely the grid again |
-| 4 `ko19x_ker_center_…_b` (54069522–27) | Continuations of the kernel centre starts (afternotok) | Their parents were cancelled |
-
-To restart (exact submit lines in `<run 19>/diagnostics/cancelled_jobs_2026-10-22.txt`; from the main checkout; after merging `bg-kernel-units`, add `TAMBOPT_BG_UNITS=count` to keep the background they were meant to test):
-
-```
-cd ~/tambo/TambOpt
-R19=/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/zdimitrov/detector_optimization_v6/19_plane45S_12km_showerframe_400k
-X=BATCH=4096,GATE=knn23,FREEZE_UNSEEN=1,CHUNK=64,LBFGS_CHUNKS=17,LBFGS_EVENTS=6000
-for init in grid center; do N=$([ $init = grid ] && echo 5000 || echo 10000)
- for lam in 0 0.3; do for bg in 1000 10000; do t=${lam/./p}
-  sbatch -J ko19x_ker_${init}_l${t}_bg$bg --export=ALL,$X,BG_WINDOW=$bg,LBFGS_MAXITER=150 \
-    slurm/kernel_opt_run19.sh $init twotier $lam 10 $N
-  sbatch -J ko19x_sur_${init}_l${t}_bg$bg \
-    --export=ALL,$X,BG_WINDOW=$bg,RESPONSE=surrogate,FNN_DIR=$R19/test_v6_run_02_recentered,LBFGS_MAXITER=1500 \
-    slurm/kernel_opt_run19.sh $init twotier $lam 10 $N
-done; done; done
-# continuation of a kernel centre start <ID> (same -J with _b, same --export, plus):
-#   sbatch -t 1-12:00:00 -d afternotok:<ID> --export=ALL,PREV_JOB=<ID>,... slurm/kernel_opt_run19.sh center ...
-# counting score with the current recon (from this worktree):
-#   sbatch -J r19_count_score slurm/counting_run19.sh score
-```

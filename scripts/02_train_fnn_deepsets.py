@@ -131,7 +131,7 @@ def hurdle_loss(out_z, E_tgt, T_tgt, hit_mean, hit_std):
     with the target z-scored by lit-only stats. A slot is lit when its label is
     > 0 (dark labels are exactly 0 in both channels' log space). Training the
     value on lit slots removes the pull toward 0 that a joint MSE puts on slots
-    lit only some of the time (docs/sigma10-stage2-collapse.md, Measurement 4).
+    lit only some of the time (docs/sigma10-stage2-collapse.md (removed 2 Dec 2026, in git history), Measurement 4).
     Returns (total, E part, T part), each part = 0.5 * (BCE + lit MSE).
     """
     y = torch.stack([E_tgt, T_tgt], dim=-1)

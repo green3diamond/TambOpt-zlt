@@ -1,6 +1,6 @@
 """Analytic (physics-based) reconstruction, scored against the same val split
 Stage 3 trains and validates on — the reconstruction-independent reference
-docs/stage3-analytic-validation.md's Part A calls for. Nothing in this pipeline
+docs/stage3-analytic-validation.md (removed 2 Dec 2026, in git history), Part A, calls for. Nothing in this pipeline
 has ever been compared against one: `true_utility.py`'s GENUINE/ARTIFACT verdict,
 Stage 3's own val loss, all of it is "how well does this one frozen network do",
 with no floor and no ceiling.
@@ -319,7 +319,7 @@ def linear_calibrate(x_train, y_train, x_val):
 
 def load_val_and_calib_idx(strat_ids, species_ids, blob_ids, n_val, n_train_calib, seed):
     """The SAME shower-level split + blob filter Stage 3 trains on (after the
-    blob-filtering fix — B0 in docs/stage3-analytic-validation.md — and the
+    blob-filtering fix — B0 in docs/stage3-analytic-validation.md (removed 2 Dec 2026, in git history) — and the
     species-conflation fix to `shower_level_split` itself, needed here for the
     same reason: this corpus's rows are strategy-major/species-major/event,
     and without `species_ids` the split would key on (species, event) instead

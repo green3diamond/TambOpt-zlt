@@ -76,7 +76,7 @@ HIT_DEPOSIT_MIN = 1e-3     # GeV of one cell x kernel weight (not a particle cou
 # SIGMA_SPATIAL, and is area-normalised. AllShowers points are macro-particles, so
 # at sigma=10 a detector between sparse points otherwise reads ~0 because of how
 # the generator sampled the shower. Always on (an int). Measured on
-# run 14 (docs/sigma10-stage2-collapse.md, Measurement 5): k=8 lowers the E
+# run 14 (docs/sigma10-stage2-collapse.md (removed 2 Dec 2026, in git history), Measurement 5): k=8 lowers the E
 # aleatoric floor 0.650 -> 0.529. Enters the labels at Stage 1, so changing it
 # requires a Stage-1 rebuild, and every kernel caller (Step 1, true-utility
 # scoring, the floor) reads it as compute_labels_batch's default.

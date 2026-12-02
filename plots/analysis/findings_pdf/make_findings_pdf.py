@@ -82,7 +82,7 @@ d.text((200, 520), "TambOpt · findings after run 13", fill=INK, font=TITLE)
 for k, b in enumerate([
         "Runs 14 (σ = 10 m), 15 (interpolated kernel + lit/dark Stage 2), 16 (mean energy)",
         "SWGOLO comparison: why SWGO finds structure and TambOpt does not",
-        "Details: docs/swgolo-comparison.md, docs/sigma10-stage2-collapse.md, docs/run15-findings.md"]):
+        "Details: docs/swgolo-comparison.md, docs/sigma10-stage2-collapse.md (removed 2 Dec 2026, in git history), docs/run15-findings.md"]):
     d.text((210, 750 + 70 * k), "•  " + b, fill=INK, font=FONT)
 
 pages = [cover, text_page("Summary", [
@@ -111,7 +111,7 @@ pages.append(section_page('Run 14: σ = 10 m', 'Narrow kernel: detector labels, 
 pages.append(page([R14 + "test_v6_run_02_recentered/fnn_electron_conditional.png"], [
     "Run 14 · σ = 10 m · Stage 2 electron surrogate",
     "78% of E and 95% of T detector slots are exactly zero; lit-slot E error is scatter, not bias (bias² 0.4%)",
-    "docs/sigma10-stage2-collapse.md"]))
+    "docs/sigma10-stage2-collapse.md (removed 2 Dec 2026, in git history)"]))
 
 pages.append(page([R14 + "test_v6_run_04_optimize_lbfgs_ensemble_upr0_grid/layout_density.png",
                    R14 + "test_v6_run_04_optimize_lbfgs_ensemble_upr200_grid/layout_density.png"], [
