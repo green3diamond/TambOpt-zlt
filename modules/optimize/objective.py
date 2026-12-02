@@ -53,6 +53,7 @@ TRIG_ENERGY       = os.environ.get("TAMBOPT_TRIG_ENERGY", "0") == "1"
 # TAMBOPT_TRIG_MODE=step: the SWGOLO notebook's trigger on EXPECTED counts instead of the Poisson probability:
 # per detector sigmoid(TRIG_SLOPE (mu - TRIG_MU0)), per shower r_b = sigmoid(5 (sum - TRIG_K)) (0.5 at exactly TRIG_K).
 # A near-step: detectors placed together cross the threshold together (the notebook's source of triplets).
+LAST = {}                                      # swgo_trigger: LAST["u"] = the last call's per-shower utility (detached)
 TRIG_MODE         = os.environ.get("TAMBOPT_TRIG_MODE", "poisson")
 # step mode: the hit count at which r_b = 0.5 (default TRIG_K; 2.5 makes "3 detectors with a particle" count 0.92)
 TRIG_KSTEP        = float(os.environ.get("TAMBOPT_TRIG_KSTEP", str(TRIG_K)))
@@ -334,6 +335,7 @@ def utility_of_xy(x_det: torch.Tensor,
         if UTIL_ZERO:
             u = 0.0 * u
         U = TWO_TIER_SCALE * u.mean()
+        LAST["u"] = u.detach()
         # parts: u_theta = U, u_phi = trigger rate, u_e = triggered and good, u_pr = good (any trigger); all x30
         parts = dict(u_theta=U, u_phi=TWO_TIER_SCALE * rb.mean(), u_e=TWO_TIER_SCALE * (rb * g).mean(),
                      u_pr=TWO_TIER_SCALE * g.mean())

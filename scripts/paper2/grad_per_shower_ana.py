@@ -5,6 +5,7 @@ a usable gradient is one the two batches agree on. Variants:
   base        the gradient as it is
   clip s k    each shower's gradient clipped to k x the median per-shower norm
   clip c k    each sub-batch of 8 showers (their mean) clipped to k x the median sub-batch norm
+  clip p q    each shower's gradient clipped to the q-th percentile of the per-shower norms; clip cp q: per sub-batch
   cut <rule>  showers whose seed fit matches the rule take the gradient with the seed detached
               (rv_plane_seed.SEED_CUT): disc < t (0 < disc), cond < t, mid < t, nuse <= 3, all
 Columns: gradient norm of A and B, cosine between them, share of coordinates with the same sign, median per-detector
@@ -39,6 +40,13 @@ def clip_rows(g, k):
     return g * s[:, None], float(np.mean(s < 1))
 
 
+def clip_pct(g, q):
+    """each row clipped to the q-th percentile of the row norms"""
+    n = np.linalg.norm(g, axis=1); ref = max(np.percentile(n, q), 1e-300)
+    s = np.minimum(1.0, ref / np.maximum(n, 1e-300))
+    return g * s[:, None], float(np.mean(s < 1))
+
+
 def chunks(g, m=8):
     n = (len(g) // m) * m
     return g[:n].reshape(-1, m, g.shape[1]).mean(1)
@@ -64,17 +72,23 @@ def variant(z, spec):
             f = flag(z, w[1]); g = np.where(f[:, None], z["g_cut"], g); ch = max(ch, float(f.mean()))
         elif w[0] == "clip" and w[1] == "s":
             g, c = clip_rows(g, float(w[2])); ch = max(ch, c)
+        elif w[0] == "clip" and w[1] == "p":
+            g, c = clip_pct(g, float(w[2])); ch = max(ch, c)
+        elif w[0] == "clip" and w[1] == "cp":
+            g, c = clip_pct(chunks(g), float(w[2])); ch = max(ch, c)
         elif w[0] == "clip" and w[1] == "c":
             g, c = clip_rows(chunks(g), float(w[2])); ch = max(ch, c)
     return g.mean(0), ch
 
 
-SPECS = ["base", "clip s 3", "clip s 10", "clip s 30", "clip s 100", "clip c 3", "clip c 10", "clip c 30",
+SPECS = ["base", "clip p 80", "clip p 90", "clip p 95", "clip p 99", "clip p 99.9", "clip cp 80", "clip cp 90", "clip cp 95",
+         "clip cp 99", "cut disc<0.05 + clip p 95", "cut disc<0.05 + clip p 99", "cut disc<0.2 + clip p 99",
+         "clip s 3", "clip s 10", "clip s 30", "clip s 100", "clip c 3", "clip c 10", "clip c 30",
          "cut all", "cut disc<0.01", "cut disc<0.05", "cut disc<0.2", "cut cond<1e-6", "cut cond<1e-5", "cut cond<1e-4",
          "cut cond<1e-3", "cut mid<1e-3", "cut mid<1e-2", "cut mid<1e-1", "cut nuse<=3",
          "cut disc<0.05 + clip s 10", "cut cond<1e-4 + clip s 10", "cut all + clip s 10"]
 for st in STARTS:
-    fa, fb = f"{D}/ps_{st}_A.npz", f"{D}/ps_{st}_B.npz"
+    PRE = os.environ.get("PS_PREFIX", "ps"); fa, fb = f"{D}/{PRE}_{st}_A.npz", f"{D}/{PRE}_{st}_B.npz"
     if not (os.path.exists(fa) and os.path.exists(fb)):
         print(f"\n({st}: files missing)"); continue
     A, B = load(fa), load(fb); gt = A.get("g_trig")
@@ -83,7 +97,8 @@ for st in STARTS:
           f"non-finite {int(A['bad'].sum())} + {int(B['bad'].sum())}\n")
     print(f"- Per-shower gradient norm: median {np.median(n):.3g}, 99 % {np.percentile(n, 99):.3g}, max {n.max():.3g}; "
           f"the top 1 % of showers carry {100 * (n[top] ** 2).sum() / (n ** 2).sum():.1f} % of the summed squared norm, "
-          f"the top 10 showers {100 * (n[o[:10]] ** 2).sum() / (n ** 2).sum():.1f} %.")
+          f"the top 10 showers {100 * (n[o[:10]] ** 2).sum() / (n ** 2).sum():.1f} %. Percentiles 50 / 80 / 90 / 95 / 99 / 99.9: "
+          + " / ".join(f"{np.percentile(n, q):.2g}" for q in (50, 80, 90, 95, 99, 99.9)) + f"; share with norm > 1e-6: {100 * np.mean(n > 1e-6):.1f} %.")
     tr = A["trig"]
     for k in ("disc", "cond", "mid", "nuse", "a", "rb"):
         print(f"- {k}: median of the top 1 % {np.median(A[k][top]):.3g}; of all triggered {np.median(A[k][tr]):.3g}; "

@@ -48,6 +48,7 @@ from modules.optimize import utility_of_xy
 from modules.optimize.background import add_background, window_centres, knn_pairs, knn_gate, axis_distance
 from modules.optimize.counting import expected_counts, CountingTransform
 from modules.optimize.objective import UTILITY_MODE, TWO_TIER_SCALE
+import modules.optimize.objective as OBJ
 from modules.optimize.cable import cable_length
 import modules.optimize.timing as TIMING
 from modules.optimize.construction import ConstructionCost, parse as parse_construct
@@ -297,7 +298,7 @@ class NoisyGated:
         return torch.stack([torch.log1p(E), torch.log1p(t)], dim=-1)
 
 
-def pool_utility(xy_module, batch, surface, recon, chunk, backward, resp=None, gen=None):
+def pool_utility(xy_module, batch, surface, recon, chunk, backward, resp=None, gen=None, collect=None):
     """U over a pool batch, sub-batch by sub-batch. U is a mean of per-event terms,
     so weighting each sub-batch by its share and calling backward per sub-batch
     gives the full-batch gradient with memory set by `chunk`, not the batch.
@@ -329,6 +330,8 @@ def pool_utility(xy_module, batch, surface, recon, chunk, backward, resp=None, g
             if hasattr(recon, "bind"):                    # --recon-type analytic: counts and truth of this sub-batch
                 recon.bind(kern, p_lo)
             U, r, parts = utility_of_xy(x, y, p_lo, kern, recon)
+            if collect is not None:                       # per-shower utility (swgo_trigger), in pool order
+                collect.append(OBJ.LAST["u"])
             share = (hi - lo) / N
             if backward:
                 (-share * U).backward()
@@ -444,7 +447,7 @@ AUTO_CHUNK_START = 256        # --chunk 0 / --score-chunk 0: start here, x AUTO_
 AUTO_CHUNK_BACKOFF = 0.8      # steps of 20 %: ends within ~20 % of the largest sub-batch that fits (halving: up to 2x)
 
 
-def pool_utility_auto(args, attr, xy_module, batch, surface, recon, backward, resp=None, genf=None):
+def pool_utility_auto(args, attr, xy_module, batch, surface, recon, backward, resp=None, genf=None, collect=None):
     """pool_utility with the sub-batch size args.<attr> ('chunk' or 'score_chunk') chosen from the GPU's memory: on a
     CUDA out-of-memory error the gradients accumulated so far by this call are restored, the size is cut by
     AUTO_CHUNK_BACKOFF (kept for
@@ -454,8 +457,10 @@ def pool_utility_auto(args, attr, xy_module, batch, surface, recon, backward, re
     while True:
         try:
             return pool_utility(xy_module, batch, surface, recon, getattr(args, attr), backward, resp=resp,
-                                gen=genf() if genf is not None else None)
+                                gen=genf() if genf is not None else None, collect=collect)
         except torch.OutOfMemoryError:
+            if collect is not None:
+                collect.clear()
             n = getattr(args, attr)
             if n <= 1:
                 raise
@@ -465,6 +470,43 @@ def pool_utility_auto(args, attr, xy_module, batch, surface, recon, backward, re
             torch.cuda.empty_cache()
             setattr(args, attr, max(1, min(n - 1, int(n * AUTO_CHUNK_BACKOFF))))
             print(f"  [auto chunk] out of GPU memory at {attr}={n}: -> {getattr(args, attr)}", flush=True)
+
+
+CLIP_U_MIN = 1e-6      # --clip-shower-pct: showers with a per-shower utility below this give no gradient (not computed)
+
+
+def pool_utility_clipped(args, xy_module, batch, surface, recon):
+    """--clip-shower-pct q: the step gradient with every shower's own gradient clipped to the q-th percentile of the
+    per-shower gradient norms of the batch's ACTIVE showers (per-shower utility > CLIP_U_MIN; the others are skipped,
+    their gradient is ~0). A few showers with a nearly degenerate plane-fit seed otherwise carry the whole batch
+    gradient (docs/10_recon-decision-run22.md). One no-grad pass for the utilities, then one backward pass per active
+    shower; kernel response only (no background / gate / surrogate). Returns the totals of the no-grad pass plus
+    clip_thr, clip_share (of all showers), clip_active."""
+    us = []
+    tot = pool_utility_auto(args, "score_chunk", xy_module, batch, surface, recon, backward=False, collect=us)
+    u = torch.cat(us); N = int(u.numel())
+    act = torch.nonzero(u > CLIP_U_MIN).squeeze(1).tolist()
+    clouds, bws, prim, frames = batch
+    params = list(xy_module.parameters()); sizes = [p.numel() for p in params]
+    G = torch.zeros(len(act), sum(sizes), device=DEVICE)
+    for j, i in enumerate(act):
+        for p in params:
+            p.grad = None
+        sub = ([c[i:i + 1] for c in clouds], [w[i:i + 1] if w is not None else None for w in bws], prim[i:i + 1],
+               None if frames is None else frames[i:i + 1])
+        pool_utility(xy_module, sub, surface, recon, 1, True)
+        G[j] = torch.cat([p.grad.detach().flatten() for p in params])
+    bad = ~torch.isfinite(G).all(1)
+    G[bad] = 0.0                                          # a non-finite shower gradient is dropped, not the step
+    n = G.norm(dim=1)
+    thr = torch.quantile(n, args.clip_shower_pct / 100.0) if len(act) else n.new_zeros(())
+    sc = torch.clamp(thr / n.clamp(min=1e-30), max=1.0)
+    g = (G * sc[:, None]).sum(0) / max(N, 1)
+    for p, gp in zip(params, torch.split(g, sizes)):
+        p.grad = gp.reshape(p.shape).clone()
+    tot.update(clip_thr=float(thr), clip_share=float((sc < 1).sum()) / max(N, 1), clip_active=len(act),
+               clip_dropped=int(bad.sum()), clip_gnorm=float(g.norm()), clip_raw_gnorm=float((G.sum(0) / max(N, 1)).norm()))
+    return tot
 
 
 def add_cable(cable, xy_module, tot, backward):
@@ -584,8 +626,14 @@ def run_main_pool(args, mountain, surface, recon, out_dir, resp=None):
             ne, ns = (epoch, sub + 1) if sub + 1 < K else (epoch + 1, 0)
             if ne < args.epochs:
                 nxt = ex.submit(lambda a: load(a, a + B), offset(ne, ns))
-            parts.append(pool_utility_auto(args, "chunk", xy_module, batch, surface, recon, backward=True, resp=resp,
-                                           genf=lambda: gen_for(bg_seed(epoch, sub))))   # per-step draws, resume-safe
+            if args.clip_shower_pct > 0:
+                parts.append(pool_utility_clipped(args, xy_module, batch, surface, recon))
+                print(f"  [clip {epoch+1}] active {parts[-1]['clip_active']} of {batch[2].shape[0]}, clipped "
+                      f"{100 * parts[-1]['clip_share']:.1f} % at {parts[-1]['clip_thr']:.3g}, |g| {parts[-1]['clip_gnorm']:.3g} "
+                      f"(unclipped {parts[-1]['clip_raw_gnorm']:.3g}), dropped {parts[-1]['clip_dropped']}", flush=True)
+            else:
+                parts.append(pool_utility_auto(args, "chunk", xy_module, batch, surface, recon, backward=True, resp=resp,
+                                               genf=lambda: gen_for(bg_seed(epoch, sub))))   # per-step draws, resume-safe
             del batch
         if K == 1:
             tot = parts[0]
@@ -919,6 +967,9 @@ def main():
     ap.add_argument("--pool", choices=("main", "c8"), default="main",
                     help="c8: CORSIKA 8 training showers placed at the run's taus instead of the flow-matching corpus")
     ap.add_argument("--c8-showers", type=int, default=20000, help="--pool c8: showers held in memory")
+    ap.add_argument("--clip-shower-pct", type=float, default=0.0,
+                    help="> 0: per-shower gradient clipping at this percentile of the active showers' gradient norms "
+                         "(pool_utility_clipped; kernel response, --accum 1)")
     ap.add_argument("--variant-start", default="", help="--recon-type variant: folder of the recon.pt the variant "
                     "was built from (architecture); --recon-folder is then the recon_variants.py output folder")
     ap.add_argument("--recon-type", choices=("deepsets", "analytic", "variant"), default="deepsets",

@@ -1,0 +1,33 @@
+#!/bin/bash
+# Run 22: layout optimization on the symbolic corpus of run 21 (guard slurm/run21sym_guard.sh) with reconstruction B
+# (recon_variants.py seed_hits, scripts/paper2/variant_recon.py), the nearest-point kernel with a 5 m soft edge, the
+# utility (>= 3 detectors with >= 1 expected particle, smooth step) x reward centred on 0.25 deg, and per-shower
+# gradient clipping at the 75th percentile of the active showers (docs/10_recon-decision-run22.md).
+#   bash slurm/run22_submit.sh [opt|smoke] [steps]      opt: grid and centre, chains of 1 + NCONT gpu_requeue jobs
+set -e
+W=/n/home05/zdimitrov/tambo/TambOpt_run22
+cd $W
+WHAT=${1:-opt}; STEPS=${2:-400}; NCONT=${NCONT:-2}
+T=/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/zdimitrov/tmp_rings
+LOG=/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/zdimitrov/detector_optimization_v6/21_malata_symbolic/slurm_logs
+RECON="--recon-type variant --recon-folder $T/symscore/sig/RV/t5_hits_counts --variant-start $T/c8ft/ft20_nearest --clip-shower-pct 75"
+KERNEL="TAMBOPT_KERNEL_NEAREST=1 TAMBOPT_KERNEL_NEAREST_W1=1 TAMBOPT_KERNEL_NEAREST_SOFT=5 TAMBOPT_TIME_MODEL=mean TAMBOPT_TIME_NOISE=0"
+UTIL="RUN_GUARD=run21sym TRIG_AREA=2 TRIG_MODE=step TRIG_MU0=1 TRIG_SLOPE=10 TAMBOPT_TRIG_KSTEP=2.5 TRIG_THETA=0.25 TRIG_WIDTH=0.1 TRIG_QREF=5"
+if [ $WHAT = smoke ]; then
+    env $KERNEL $UTIL BATCH=256 ACCUM=1 CHUNK=8 SCORE_CHUNK=8 CKPT_EVERY=1 SUFFIX_OVERRIDE=run22_smoke XARGS="$RECON --n-score 256 --score-every 1 --log-every 1" \
+        sbatch --parsable --chdir=$W -p gpu_test -t 00:30:00 --mem=64g --constraint="" --no-requeue --mail-type=NONE -J r22_smoke \
+        -o $T/run22/smoke_%j.out slurm/kernel_opt_run19.sh grid swgotrig 0 10 2
+    exit 0
+fi
+PLAT="--plateau-every 25 --plateau-patience 4 --plateau-factor 0.5 --plateau-tol 0.05 --plateau-min-frac 0.0333333 --n-score 10240"
+COMMON="BATCH=5120 ACCUM=1 CHUNK=0 SCORE_CHUNK=0 CKPT_EVERY=10 CHAIN=1"
+for s in grid center; do
+    e="SUFFIX_OVERRIDE=run22_reconB_hit3_th0p25_nearsoft5_clip75_lr10_${s}_b5120"
+    SB="sbatch --parsable --chdir=$W -p gpu_requeue -t 10:00:00 --mail-type=NONE -J r22_$s -o $LOG/opt_%j-%x.out"
+    j=$(env $KERNEL $UTIL $COMMON $e XARGS="$RECON $PLAT" $SB slurm/kernel_opt_run19.sh $s swgotrig 0 10 $STEPS)
+    echo "opt $s: first job $j"
+    for c in $(seq $NCONT); do
+        j=$(env $KERNEL $UTIL $COMMON $e XARGS="$RECON $PLAT" PREV_JOB=$j $SB -d afternotok:$j slurm/kernel_opt_run19.sh $s swgotrig 0 10 $STEPS)
+    done
+    echo "opt $s: last job $j"
+done
