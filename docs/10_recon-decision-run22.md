@@ -165,7 +165,10 @@ per sub-batch of 8 showers; cut: no gradient through the seed for showers matchi
 - **Remedy 2 as first proposed (clipping per sub-batch of 8)** does not work: one shower dominates its sub-batch.
 - **Clipping per shower works**: at the 90th percentile the batches agree in size within 1 % and in direction with
   cosine 0.42, and the trigger-only gradient is 3.3 times the clipped gradient, so the trigger term carries weight.
-- Centre start: per-shower jobs not complete when the runs were submitted.
+- Centre start (analysed 3 Dec, after the runs were submitted; 9.5 % of showers triggered, 10.7 % with a gradient
+  above 1e-6): unclipped the two batches disagree (cosine 0.01); clipped at the 95th percentile of all showers the
+  cosine is 0.65, at the 99th 0.23. The run's setting (75 % of the active showers) is about the 97th percentile of
+  all showers there, so between the two.
 
 **Decision (user, 2 Dec): optimize with per-shower clipping.** Implemented in `scripts/04_optimize_lbfgs_kernel.py`
 (`--clip-shower-pct`, `pool_utility_clipped`): one pass without gradients for the per-shower utilities, then one
@@ -182,6 +185,99 @@ plateau schedule and 10,240 scoring showers as run 21, checkpoint every 10 steps
 `21_malata_symbolic/test_v6_run_04_optimize_lbfgs_kernel_run22_reconB_hit3_th0p25_nearsoft5_clip75_lr10_{grid,center}_b5120`.
 In the smoke run (256 showers, lr 10) the scoring-set utility fell from 2.20 to 1.46 in two steps; with 256 showers
 this is not conclusive, the first scoring points of the real runs (every 25 steps) will show.
+
+## Run 22 result: stopped at step 275 (3 Dec)
+
+Both runs were stopped by the user at step 275 of 400 (about 80 s per step; each preempted once and resumed from its
+checkpoint; no non-finite gradients; about 9 % of showers clipped per step). Utility on the 10,240 scoring showers:
+
+| Step | Grid start | Centre start |
+|---|---|---|
+| 0 | 1.43 | 0.52 |
+| 25 | 1.45 | 1.66 |
+| 50 | 1.45 | **2.05** |
+| 75 | **1.50** | 2.03 |
+| 100 | 1.45 | 1.95 |
+| 125 | 1.47 | 1.82 |
+| 150 | 1.39 | 1.79 |
+| 175 | 1.50 | 1.85 |
+| 200 | 1.49 | 1.84 |
+| 225 | 1.43 | 1.83 |
+| 250 | 1.48 | 1.87 |
+| 275 | 1.50 | 1.80 |
+
+- **Grid start**: flat within the scatter between scoring points; the rows of the grid dissolve into an irregular
+  spread over the same area. Step size halved at steps 175 and 275.
+- **Centre start**: fast rise to 2.05 at step 50, a compact cluster of rms radius 253 m, then a steady spread over
+  the mountain and a fall to 1.80. Step size halved at steps 150 and 250.
+- While the centre run spread, the trigger share rose (33 % at step 51, 36 % at step 200) and the share of triggered
+  showers within 0.25 deg fell (21 % to 16.5 %; from the batch values of the log).
+- The best layouts are in `opt_state.pt` (`best_x`, `best_y`) of the two output folders; the step-50 cluster also as
+  `tmp_rings/run22/center_best50.pt`. Layout plot: `tmp_rings/run22/layouts_now.png` (`scripts/paper2/plot_run22_layouts.py`).
+
+### Why the optimizer leaves the compact cluster
+
+Per-shower gradients at the step-50 cluster, two batches of 5,120 showers (`grad_per_shower.py` with the layout
+file as start, `tmp_rings/run22/ps025_best50_{A,B}.npz`; table by `scripts/paper2/grad_outward.py`). Expansion
+cosine: +1 = pure scaling up of the layout about its centroid, -1 = pure contraction.
+
+| Gradient | cos(A, B) | Expansion cosine A / B | Detectors stepping outwards [%] |
+|---|---|---|---|
+| Trigger only | -0.01 | +0.14 / -0.01 | 59 / 45 |
+| Unclipped | 0.08 | +0.05 / +0.07 | 51 / 58 |
+| Clipped at 50 % of active | 0.20 | +0.27 / +0.27 | 60 / 65 |
+| Clipped at 75 % of active (the run) | 0.17 | +0.21 / +0.19 | 60 / 60 |
+| Clipped at 90 % of active | 0.18 | +0.19 / +0.10 | 59 / 61 |
+| Clipped at 99 % of active | 0.11 | +0.14 / +0.07 | 56 / 58 |
+
+- The clipped gradient points outwards consistently in both batches, and the batches agree only at cosine 0.17, so
+  most of each Adam step is noise.
+- The outward component comes from the gradient through the plane-fit seed: the seed part alone has expansion cosine
+  +0.23 / +0.22, the gradient with the seed detached +0.01 / +0.03. The trigger-only gradient is noise here.
+- Along pure scaling the gradient predicts a gain of +1.1 to +1.5 utility per unit of scale.
+- At this layout, of the triggered showers (31 %, median 7 hits): within 0.25 deg are 12 % of those with 3 hits,
+  23 % with 4-5, 29 % with 6-10, 24 % with 11-20 and 14 % with more than 20.
+
+### Scale scan of the step-50 cluster
+
+`scripts/paper2/scale_scan.py` (job 65789615, `tmp_rings/run22/scan_best50.npz`): the cluster scaled about its
+centroid, forward passes only, 10,240 scoring showers, run 22's kernel, reconstruction and utility.
+
+| Scale | rms radius [m] | Utility | Triggered [%] | Within 0.25 deg, of triggered [%] | Hits per triggered shower (mean) |
+|---|---|---|---|---|---|
+| 0.8 | 202 | 2.000 | 29.1 | 23.1 | 14.6 |
+| 0.9 | 227 | 2.035 | 30.8 | 21.5 | 13.5 |
+| 0.95 | 240 | 2.038 | 30.9 | 21.6 | 13.2 |
+| 0.98 | 248 | 2.074 | 30.7 | 23.0 | 13.1 |
+| 0.99 | 250 | 2.043 | 31.0 | 21.8 | 12.9 |
+| 0.995 | 251 | 2.053 | 31.1 | 22.4 | 12.9 |
+| 0.999 | 252 | 2.033 | 31.1 | 21.2 | 12.8 |
+| 1 | 253 | 2.049 | 31.0 | 21.7 | 12.9 |
+| 1.001 | 253 | 2.028 | 31.1 | 21.8 | 12.8 |
+| 1.005 | 254 | 1.988 | 31.0 | 20.7 | 12.9 |
+| 1.01 | 255 | 2.001 | 31.2 | 21.4 | 12.7 |
+| 1.02 | 258 | 2.069 | 31.4 | 21.3 | 12.6 |
+| 1.05 | 265 | 1.964 | 31.4 | 20.5 | 12.4 |
+| 1.1 | 277 | 1.877 | 31.9 | 19.5 | 12.1 |
+| 1.2 | 298 | 1.928 | 32.3 | 19.1 | 11.6 |
+
+At scales 1.1 and 1.2 some detectors left the mountain and were snapped back (moves up to 95 m and 131 m), so these
+two rows are not pure scalings.
+
+- **Sign opposite to the gradient**: the measured slope from the pairs +-5 % and +-10 % is -0.74 and -0.79 per unit
+  of scale; backpropagation on the same showers (unclipped batch gradient) gives +0.50.
+- **Mechanism**: enlarging raises the trigger share slightly and lowers the hits per shower and the share within
+  0.25 deg.
+- **Where the loss sits**: in showers whose hit set changed (scale 1.05: -0.082 of -0.085; scale 1.1: -0.163 of
+  -0.171).
+- **The utility is rough at the metre scale**: a 0.1 % change of scale (moves below 0.5 m) changes the hit set in
+  10 % of the showers and the shower point read by some detector in 84 %; neighbouring scales differ by +-0.03 in
+  utility, and slopes from steps below 5 % are not meaningful (-2.8, -6.4, -2.1, -0.1 for +-0.1, 0.5, 1, 2 %).
+- **Not achieved**: backpropagation's own part could not be isolated, because almost no shower keeps identical
+  signals between two scales (0.4 % of the showers with non-zero utility at +-0.1 %).
+
+Reading: backpropagation sees the gain of a longer baseline at fixed hits and not the cost of a detector losing its
+hit, which is a jump. The plan to limit the drift is in `docs/11_drift-limiter-plan.md` (not started beyond the scan).
 
 ## Soft edge on the fixed layouts
 
