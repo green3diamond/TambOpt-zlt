@@ -1,6 +1,11 @@
 # Plan (3 Dec): limit the outward drift in the backpropagation optimizer (run 22)
 
-Status (3 Dec): step 1 done in its reduced form (step-50 cluster only); steps 2 to 6 not started and waiting for a go.
+Status (3 Dec, later): steps 1 to 5 done, results in `docs/10_recon-decision-run22.md`, "Drift limiter: gate and
+100-step tests". Deviations from the plan below: the gate was run at the step-50 cluster only and was not passed as
+defined (the outward push is cancelled, not reversed), and the test runs were started anyway at the user's request;
+the boundary term lives in `scripts/04_optimize_lbfgs_kernel.py` (no separate `hit_boundary.py`); it costs about
+70 s per step, not 20 %; the toy single-shower check and the separate 20-step revert test were skipped (a 3-step
+smoke test with a large step size showed the reverts). Open: 400-step runs.
 
 ## Context
 Run 22 (reconstruction B, nearest-point kernel, per-shower clipping) was stopped at step 275. From the centre start the

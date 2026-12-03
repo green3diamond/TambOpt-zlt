@@ -277,7 +277,73 @@ two rows are not pure scalings.
   signals between two scales (0.4 % of the showers with non-zero utility at +-0.1 %).
 
 Reading: backpropagation sees the gain of a longer baseline at fixed hits and not the cost of a detector losing its
-hit, which is a jump. The plan to limit the drift is in `docs/11_drift-limiter-plan.md` (not started beyond the scan).
+hit, which is a jump. The plan to limit the drift is in `docs/11_drift-limiter-plan.md`.
+
+### Drift limiter: gate and 100-step tests (3 Dec, branch `run22`)
+
+Two additions to stage 4 (`scripts/04_optimize_lbfgs_kernel.py`), both off by default:
+- **Revert to best** (`--plateau-revert --revert-tol 0.1`): at a scoring point, if the scoring-set utility is below
+  the best by more than the tolerance, the best layout is restored, Adam restarts and the step size is halved.
+- **Hit-boundary term** (`--hit-boundary <b>`): for every detector whose hit status differs between the readings at
+  its axis distance minus b and plus b, the reconstruction and the utility are evaluated twice on that shower with
+  only this detector's signal swapped; the difference over 2b is the slope with respect to that detector's axis
+  distance, carried to the position by backpropagation and added, unclipped, to the clipped gradient.
+  G_hb = (30 / N) sum_s sum_i [u_s(rho_si + b) - u_s(rho_si - b)] / (2b) * d rho_si / d x_i.
+
+**Gate at the step-50 cluster** (`grad_per_shower.py --boundary 10,20`, two batches of 5,120 showers,
+`tmp_rings/run22/bnd_best50_{A,B}.npz`). Predicted slope of the utility along scale; measured: about -0.75.
+
+| Gradient | Predicted dU/dscale, batch A / B | cos(A, B) |
+|---|---|---|
+| Backpropagation, clipped at 75 % | +1.36 / +1.13 | 0.17 |
+| Boundary term alone, b = 10 m | -1.36 / -0.39 | 0.08 |
+| Boundary term alone, b = 20 m | -1.10 / -1.38 | 0.19 |
+| Clipped + boundary, b = 10 m | +0.00 / +0.73 | 0.10 |
+| Clipped + boundary, b = 20 m | +0.26 / -0.25 | 0.14 |
+
+- The boundary term has the sign of the measured slope and cancels backpropagation's outward push at b = 20 m.
+- The gate as defined in doc 11 (sum within a factor 2 of -0.75) is not passed: the sum is about zero. The two
+  batches still agree only at cosine 0.14.
+- The gate was run at the step-50 cluster only, not at the spread layout or the grid.
+- Cost: about 70 s per step of 5,120 showers on top of about 80 s.
+- Smoke test (job 65807101, 256 showers, 3 steps, step size 200): two reverts, as intended.
+
+**Test runs**: 100 steps, b = 20 m, revert tolerance 0.1, otherwise run 22's settings (`slurm/run22_submit.sh btest`,
+outputs `21_malata_symbolic/test_v6_run_04_optimize_lbfgs_kernel_run22b_bnd20_revert_clip75_lr10_{best,grid,center}_b5120`).
+Utility on the 10,240 scoring showers:
+
+| Step | Step-50 cluster start | Grid start | Centre start |
+|---|---|---|---|
+| 0 | 2.05 | 1.43 | 0.52 |
+| 10 | 2.21 | 1.71 | 0.64 |
+| 20 | 2.22 | 1.76 | 0.76 |
+| 30 | 2.28 | 1.76 | 1.17 |
+| 40 | 2.18 | 1.86 | 1.67 |
+| 50 | 2.13 (reverted) | 1.94 | 1.97 |
+| 60 | 2.31 | 1.91 | 2.12 |
+| 70 | 2.28 | **2.01** | 2.24 |
+| 80 | 2.34 | 1.96 | 2.16 |
+| 90 | 2.27 | 1.99 | **2.25** |
+| 100 | **2.36** | 2.00 | 2.21 |
+
+| Start | Best utility | Run 22 without the limiter | rms radius start / best [m] | Median nearest-neighbour distance start / best [m] | Mean move start to best [m] |
+|---|---|---|---|---|---|
+| Step-50 cluster | 2.36 | 2.05 (the start itself) | 253 / 282 | 44 / 37 | 92 |
+| Grid | 2.01 | 1.50 | 513 / 495 | 67 / 47 | 141 |
+| Centre | 2.25 | 2.05, then 1.80 | 23 / 255 | 3 / 40 | 240 |
+
+- All three criteria of the plan are met: the cluster start holds and rises, the grid start rises, and the centre
+  start reaches the cluster's level and has not fallen by step 100.
+- One revert in the three runs (cluster start, step 50: 2.13 against a best of 2.28; step size 10 -> 5). The grid
+  and centre runs kept step size 10.
+- The centre run ends at an rms radius of 255 to 261 m, the size at which run 22 peaked; run 22 only began to
+  spread after step 50, so 100 steps do not yet show whether the limiter holds this size.
+- The cluster start grew from 253 to 282 m while gaining utility, so the gain is not a pure scaling (a pure scaling
+  to 277 m lost 0.17 in the scan).
+- Not separated: which part of the gain comes from the boundary term and which from the revert; there is no run
+  with only one of the two. One run per start, and neighbouring scoring points scatter by about 0.05 to 0.1.
+- Statistics of the layouts: `tmp_rings/run22/b_final_stats.py`; plot of the cluster start against its step-10
+  layout: `tmp_rings/run22/b_best_vs_start.png` (`plot_b_best.py`).
 
 ## Soft edge on the fixed layouts
 
