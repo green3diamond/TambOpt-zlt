@@ -3,7 +3,7 @@
 # (recon_variants.py seed_hits, scripts/paper2/variant_recon.py), the nearest-point kernel with a 5 m soft edge, the
 # utility (>= 3 detectors with >= 1 expected particle, smooth step) x reward centred on 0.25 deg, and per-shower
 # gradient clipping at the 75th percentile of the active showers (docs/10_recon-decision-run22.md).
-#   bash slurm/run22_submit.sh [opt|smoke] [steps]      opt: grid and centre, chains of 1 + NCONT gpu_requeue jobs
+#   bash slurm/run22_submit.sh [opt|smoke|btest|bsmoke] [steps]      opt: grid and centre, chains of 1 + NCONT gpu_requeue jobs
 set -e
 W=/n/home05/zdimitrov/tambo/TambOpt_run22
 cd $W
@@ -17,6 +17,35 @@ if [ $WHAT = smoke ]; then
     env $KERNEL $UTIL BATCH=256 ACCUM=1 CHUNK=8 SCORE_CHUNK=8 CKPT_EVERY=1 SUFFIX_OVERRIDE=run22_smoke XARGS="$RECON --n-score 256 --score-every 1 --log-every 1" \
         sbatch --parsable --chdir=$W -p gpu_test -t 00:30:00 --mem=64g --constraint="" --no-requeue --mail-type=NONE -J r22_smoke \
         -o $T/run22/smoke_%j.out slurm/kernel_opt_run19.sh grid swgotrig 0 10 2
+    exit 0
+fi
+# btest / bsmoke (docs/11_drift-limiter-plan.md): + the hit-boundary gradient term (window BND m) and revert-to-best;
+# btest: 100-step runs from the step-50 cluster of run 22, the grid and the centre, scored every 10 steps
+BND=${BND:-20}
+LIMIT="--hit-boundary $BND --plateau-revert --revert-tol 0.1"
+if [ $WHAT = bsmoke ]; then
+    env $KERNEL $UTIL BATCH=256 ACCUM=1 CHUNK=8 SCORE_CHUNK=64 CKPT_EVERY=1 SUFFIX_OVERRIDE=run22b_smoke XARGS="$RECON $LIMIT --n-score 256 --plateau-every 1 --plateau-tol 0.05 --log-every 1" \
+        sbatch --parsable --chdir=$W -p gpu_test -t 00:30:00 --mem=64g --constraint="" --no-requeue --mail-type=NONE -J r22b_smoke \
+        -o $T/run22/bsmoke_%j.out slurm/kernel_opt_run19.sh grid swgotrig 0 200 3
+    exit 0
+fi
+if [ $WHAT = btest ]; then
+    STEPS=${2:-100}
+    PLAT="--plateau-every 10 --plateau-patience 4 --plateau-factor 0.5 --plateau-tol 0.05 --plateau-min-frac 0.0333333 --n-score 10240"
+    COMMON="BATCH=5120 ACCUM=1 CHUNK=0 SCORE_CHUNK=0 CKPT_EVERY=10 CHAIN=1"
+    LAST=""
+    for s in best grid center; do
+        init=$s; [ $s = best ] && init=$T/run22/center_best50.pt
+        e="SUFFIX_OVERRIDE=run22b_bnd${BND}_revert_clip75_lr10_${s}_b5120"
+        SB="sbatch --parsable --chdir=$W -p gpu_requeue -t 08:00:00 --mail-type=NONE -J r22b_$s -o $LOG/opt_%j-%x.out"
+        j=$(env $KERNEL $UTIL $COMMON $e XARGS="$RECON $LIMIT $PLAT" $SB slurm/kernel_opt_run19.sh $init swgotrig 0 10 $STEPS)
+        echo "btest $s: first job $j"
+        for c in $(seq $NCONT); do
+            j=$(env $KERNEL $UTIL $COMMON $e XARGS="$RECON $LIMIT $PLAT" PREV_JOB=$j $SB -d afternotok:$j slurm/kernel_opt_run19.sh $init swgotrig 0 10 $STEPS)
+        done
+        echo "btest $s: last job $j"; LAST="$LAST:$j"
+    done
+    sbatch --parsable -p serial_requeue -t 00:01:00 --mem=100m -J run22b_tests_ended --mail-type=END -d afterany$LAST --wrap="echo done" -o /dev/null
     exit 0
 fi
 PLAT="--plateau-every 25 --plateau-patience 4 --plateau-factor 0.5 --plateau-tol 0.05 --plateau-min-frac 0.0333333 --n-score 10240"

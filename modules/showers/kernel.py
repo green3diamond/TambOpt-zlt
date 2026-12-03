@@ -167,6 +167,7 @@ def GetCounts_planeaware(
     hit_deposit_min: float = HIT_DEPOSIT_MIN,
     layer_dx:  float = 500.0,
     moments:   dict = None,
+    rho_shift: float = 0.0,
 ) -> tuple:
     """Ring kernel in the shower frame: deposit E and leading-edge arrival time T per detector.
 
@@ -218,6 +219,8 @@ def GetCounts_planeaware(
 
     # Detector coordinates: (n_det,) shared by every shower, or (B, n_det) per shower.
     rho_det, z_cont = (_det_view(v) for v in (rho_det, z_cont))
+    if rho_shift:                # hit-boundary term (Stage 4): the signal read rho_shift metres further from the axis,
+        rho_det = (rho_det + rho_shift).abs()                      # same depth; 0 = unchanged
 
     h2 = bandwidth.unsqueeze(2) ** 2                                 # (B, P, 1)
     dr = point_r.unsqueeze(2) - rho_det                              # (B, P, n_det)
