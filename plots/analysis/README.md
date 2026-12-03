@@ -22,7 +22,7 @@ The reusable pieces they call are in the repo proper: `scripts/diagnostics/score
 | `run17/kernel_frame/` | `17_plane45_interp_hurdle_100k/diagnostics/kernel_frame/` | global-frame kernel (as used) vs layer-depth fix vs shower-frame kernel, footprints on the run 17 plane and Malata for 3 showers (`--cap`); `kernel_schematic.py`: how a recorded point is stretched now vs in the shower frame |
 | `run17/stage4_surrogate/` | `17_plane45_interp_hurdle_100k/archive/stage4_surrogate_2026-10-01/` | Stage 4 through the surrogate summary (layouts + metrics); `plot_decays_3d.py`: 3-D decays and directions over the plane |
 | `run17/recon_snapshot/` | `17_plane45_interp_hurdle_100k/archive/stage4_surrogate_2026-10-01/diagnostics/recon_snapshot/` | recon conditional plots from a mid-training checkpoint |
-| `run18/core_test/` | `18_plane45S_6km_showerframe_200k/diagnostics/core_test/` | run 18 core test (as run 17's; scored with the run's shower-frame recon); run by `slurm/run18_pipeline.sh score` |
+| `run18/core_test/` | `18_plane45S_6km_showerframe_200k/diagnostics/core_test/` | run 18 core test (as run 17's; scored with the run's shower-frame recon); run by `slurm/run18_pipeline.sh score` (script removed 3 Dec, in git history) |
 | `findings_pdf/` | `figures/` | `make_findings_pdf.py` builds the findings PDF from existing PNGs; `build_findings_pdf.sh` runs it as a job |
 
 Run 17 scripts need the main checkout on a run 17 branch (`run17-plane` or `run17-bwcap50`), since
