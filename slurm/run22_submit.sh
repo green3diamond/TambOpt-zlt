@@ -3,9 +3,11 @@
 # (recon_variants.py seed_hits, scripts/paper2/variant_recon.py), the nearest-point kernel with a 5 m soft edge, the
 # utility (>= 3 detectors with >= 1 expected particle, smooth step) x reward centred on 0.25 deg, and per-shower
 # gradient clipping at the 75th percentile of the active showers (docs/10_recon-decision-run22.md).
-#   bash slurm/run22_submit.sh [opt|smoke|btest|bsmoke] [steps]      opt: grid and centre, chains of 1 + NCONT gpu_requeue jobs
+#   bash slurm/run22_submit.sh [opt|smoke|btest|bsmoke] [steps]
+#   STARTS="best grid center ugrid" bash slurm/run22_submit.sh btest 200   continues the btest runs to 200 steps (same
+#   output folders, resumed from opt_state.pt); ugrid = the uniform grid of paper 1 (119 m spacing), a new run      opt: grid and centre, chains of 1 + NCONT gpu_requeue jobs
 set -e
-W=/n/home05/zdimitrov/tambo/TambOpt_run22
+W=/n/home05/zdimitrov/tambo/TambOpt
 cd $W
 WHAT=${1:-opt}; STEPS=${2:-400}; NCONT=${NCONT:-2}
 T=/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/zdimitrov/tmp_rings
@@ -34,8 +36,9 @@ if [ $WHAT = btest ]; then
     PLAT="--plateau-every 10 --plateau-patience 4 --plateau-factor 0.5 --plateau-tol 0.05 --plateau-min-frac 0.0333333 --n-score 10240"
     COMMON="BATCH=5120 ACCUM=1 CHUNK=0 SCORE_CHUNK=0 CKPT_EVERY=10 CHAIN=1"
     LAST=""
-    for s in best grid center; do
+    for s in ${STARTS:-best grid center}; do
         init=$s; [ $s = best ] && init=$T/run22/center_best50.pt
+        [ $s = ugrid ] && init=/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/zdimitrov/detector_optimization_v6/21_malata_symbolic/diagnostics/paper1/ugrid.pt
         e="SUFFIX_OVERRIDE=run22b_bnd${BND}_revert_clip75_lr10_${s}_b5120"
         SB="sbatch --parsable --chdir=$W -p gpu_requeue -t 08:00:00 --mail-type=NONE -J r22b_$s -o $LOG/opt_%j-%x.out"
         j=$(env $KERNEL $UTIL $COMMON $e XARGS="$RECON $LIMIT $PLAT" $SB slurm/kernel_opt_run19.sh $init swgotrig 0 10 $STEPS)
@@ -45,7 +48,7 @@ if [ $WHAT = btest ]; then
         done
         echo "btest $s: last job $j"; LAST="$LAST:$j"
     done
-    sbatch --parsable -p serial_requeue -t 00:01:00 --mem=100m -J run22b_tests_ended --mail-type=END -d afterany$LAST --wrap="echo done" -o /dev/null
+    sbatch --parsable -p serial_requeue -t 00:01:00 --mem=100m -J run22b_${STEPS}_ended --mail-type=END -d afterany$LAST --wrap="echo done" -o /dev/null
     exit 0
 fi
 PLAT="--plateau-every 25 --plateau-patience 4 --plateau-factor 0.5 --plateau-tol 0.05 --plateau-min-frac 0.0333333 --n-score 10240"
