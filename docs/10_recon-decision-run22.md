@@ -345,6 +345,39 @@ Utility on the 10,240 scoring showers:
 - Statistics of the layouts: `tmp_rings/run22/b_final_stats.py`; plot of the cluster start against its step-10
   layout: `tmp_rings/run22/b_best_vs_start.png` (`plot_b_best.py`).
 
+**Utility and reconstructability against fixed layouts** (`scripts/paper2/score_layouts_angles.py`, job 65925451,
+`tmp_rings/run22/angles_b100.npz`): the best layouts of the three 100-step runs, the step-50 cluster of run 22, the
+uniform grid of paper 1 (119 m spacing) and the 400 m disk (99 detectors); the run's 10,240 scoring showers, kernel,
+reconstruction B and utility. Within theta = share of all scoring showers that trigger (>= 3 hits) and are
+reconstructed within theta.
+
+| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cluster start, step 100 | 282 | **2.362** | 36.3 | 2.22 | **7.73** | **16.18** | 24.11 | 30.02 | 34.10 | 0.59 |
+| Centre start, step 100 | 255 | 2.247 | 33.6 | **2.34** | 7.39 | 14.78 | 22.64 | 28.07 | 31.61 | 0.59 |
+| Grid start, step 100 | 495 | 2.011 | **40.3** | 1.73 | 6.19 | 14.52 | **24.55** | **32.33** | **37.78** | 0.73 |
+| Step-50 cluster (run 22) | 253 | 2.049 | 31.0 | 1.95 | 6.72 | 13.50 | 20.41 | 25.50 | 28.99 | 0.60 |
+| Uniform grid | 538 | 1.487 | 35.1 | 1.28 | 4.57 | 10.82 | 19.31 | 26.08 | 31.62 | 0.87 |
+| Disk 400 m | 283 | 1.957 | 33.2 | 1.46 | 6.26 | 13.96 | 22.43 | 27.41 | 31.17 | 0.62 |
+
+Same, as share of the triggered showers [%]:
+
+| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
+|---|---|---|---|---|---|---|
+| Cluster start, step 100 | 6.1 | 21.3 | 44.6 | 66.4 | 82.7 | 93.9 |
+| Centre start, step 100 | 7.0 | 22.0 | 43.9 | 67.3 | 83.5 | 94.0 |
+| Grid start, step 100 | 4.3 | 15.4 | 36.0 | 60.9 | 80.2 | 93.7 |
+| Step-50 cluster (run 22) | 6.3 | 21.7 | 43.6 | 65.9 | 82.3 | 93.6 |
+| Uniform grid | 3.6 | 13.0 | 30.9 | 55.1 | 74.4 | 90.2 |
+| Disk 400 m | 4.4 | 18.9 | 42.1 | 67.6 | 82.6 | 94.0 |
+
+- All three optimized layouts beat the uniform grid (1.49) and the 400 m disk (1.96) in utility; the cluster start
+  by 21 % over the disk.
+- At the utility's angle (0.25 deg) the cluster start reconstructs 7.7 % of all showers, the disk 6.3 %, the uniform
+  grid 4.6 %. At 1 deg and wider the grid start leads, through its larger trigger share (40 %).
+- Per triggered shower the compact layouts are the most precise (21-22 % within 0.25 deg, disk 19 %, uniform grid 13 %).
+- Bias: the run layouts were chosen as best on these same scoring showers, which favours them slightly.
+
 ## Soft edge on the fixed layouts
 
 Reconstruction B, nearest-point kernel with the hard cut against the soft edge of ±5 m, scored with `score_all.py`
