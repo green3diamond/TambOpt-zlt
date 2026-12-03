@@ -378,6 +378,39 @@ Same, as share of the triggered showers [%]:
 - Per triggered shower the compact layouts are the most precise (21-22 % within 0.25 deg, disk 19 %, uniform grid 13 %).
 - Bias: the run layouts were chosen as best on these same scoring showers, which favours them slightly.
 
+**Same on CORSIKA 8 showers** (`SRC=c8`, job 65928094, `tmp_rings/run22/angles_b100_c8.npz`): Hamza's CORSIKA 8 test
+showers (read in place), each placed at the decay vertex of the run's tau with the closest direction; 2,798 of the
+6,141 test showers have a tau within 3 deg. Same kernel, reconstruction B and utility; the run never saw these showers.
+
+| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cluster start, step 100 | 282 | **1.912** | 24.9 | **3.90** | **6.61** | **10.65** | 15.44 | 20.16 | 23.62 | 0.65 |
+| Centre start, step 100 | 255 | 1.813 | 24.8 | 3.43 | 6.11 | 10.08 | 15.48 | 20.05 | 23.30 | 0.66 |
+| Grid start, step 100 | 495 | 1.788 | **28.2** | 3.57 | 5.79 | 10.04 | **16.51** | **22.12** | **26.38** | 0.79 |
+| Step-50 cluster (run 22) | 253 | 1.682 | 22.7 | 2.93 | 5.61 | 9.54 | 14.65 | 18.73 | 21.37 | 0.64 |
+| Uniform grid | 538 | 1.685 | 26.3 | 3.11 | 5.50 | 9.76 | 14.72 | 19.26 | 24.05 | 0.82 |
+| Disk 400 m | 283 | 1.792 | 24.4 | 3.54 | 5.93 | 10.01 | 14.83 | 20.05 | 23.27 | 0.72 |
+
+As share of the triggered showers [%]:
+
+| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
+|---|---|---|---|---|---|---|
+| Cluster start, step 100 | 15.6 | 26.5 | 42.8 | 62.0 | 80.9 | 94.8 |
+| Centre start, step 100 | 13.9 | 24.7 | 40.7 | 62.5 | 81.0 | 94.1 |
+| Grid start, step 100 | 12.7 | 20.6 | 35.7 | 58.6 | 78.6 | 93.7 |
+| Step-50 cluster (run 22) | 12.9 | 24.8 | 42.1 | 64.7 | 82.6 | 94.3 |
+| Uniform grid | 11.8 | 20.9 | 37.0 | 55.9 | 73.1 | 91.3 |
+| Disk 400 m | 14.5 | 24.3 | 40.9 | 60.7 | 82.0 | 95.2 |
+
+- The ordering at the utility's angle holds on CORSIKA: the cluster start is first (utility 1.91, 6.6 % within
+  0.25 deg), but the margins shrink: 7 % over the disk in utility (21 % on the symbolic showers), and the uniform
+  grid (1.69) is close to the step-50 cluster (1.68).
+- All layouts trigger fewer showers on CORSIKA (23-28 % against 31-40 %), and the triggered ones are reconstructed
+  better at 0.1 deg (12-16 % against 4-7 %).
+- Statistics: 2,798 showers, so a share of 6 % carries about +-0.45 % (binomial) and a utility of 1.8 about +-0.1;
+  the layouts are scored on the same showers, so their differences are less uncertain, but differences below about
+  0.1 in utility are not significant without a paired error estimate.
+
 ## Soft edge on the fixed layouts
 
 Reconstruction B, nearest-point kernel with the hard cut against the soft edge of ±5 m, scored with `score_all.py`

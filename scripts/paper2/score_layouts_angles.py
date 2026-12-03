@@ -3,6 +3,9 @@
 Reconstructable within theta = triggered (>= 3 hits: expected count >= 1 and timed) and reconstructed within theta.
 
     GC_MODEL=<RV dir> GC_START=<recon dir> python score_layouts_angles.py <out.npz> name=layout.pt ... [--n 10240]
+SRC=c8: instead of the scoring showers, CORSIKA 8 test showers (Hamza's combined_<species>_test.h5, read in place),
+each placed at the decay vertex of the run's tau with the closest direction within 3 deg (as score_all.py
+corsika_events); --n = the most showers to use.
 """
 import importlib.util, os, sys, time
 import numpy as np, torch
@@ -23,8 +26,47 @@ m = S4.load_tr_mountain(C.GEOMETRY_PATH_RESOLVED, C.GEOMETRY_GROUP, C.DET_KEY, e
 surface = S4.SurfaceUpMap.from_mountain(m, grid_h=256, grid_w=256).to(dev)
 pool = S4.MainPool(m)
 base = VariantRecon(os.environ["GC_MODEL"], os.environ["GC_START"], surface)
-batch = pool.load(pool.n - NS, pool.n); N = batch[2].shape[0]
-print(f"{N} scoring showers [{pool.n - NS}, {pool.n}), utility {O.UTILITY_MODE} theta {O.TRIG_THETA}, {time.time() - t0:.0f}s", flush=True)
+
+
+def corsika_events(n_ev, max_deg=3.0):
+    """as score_all.py corsika_events: CORSIKA 8 test showers at the vertex of the closest-direction tau"""
+    import h5py
+    H = "/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/hhanif/tambo_simulations_for_training/h5_files_v3"
+    FILES = {"electron": "combined_electrons_test.h5", "muon": "combined_muons_test.h5", "photon": "combined_photons_test.h5"}
+    with h5py.File(f"{H}/{FILES['electron']}", "r") as f:
+        dirs = torch.as_tensor(f["directions"][:], dtype=torch.float32); en = torch.as_tensor(f["energies"][:, 0])
+        pdg = torch.as_tensor(f["pdg"][:].astype(np.int64))
+    dirs = dirs / dirs.norm(dim=1, keepdim=True)
+    with h5py.File(C.TAU_WHOLESKY_PATH, "r") as f:
+        tpos = np.asarray(f["position"][...]).T; tdir = np.asarray(f["direction"][...]).T; te = np.asarray(f["energy"][...])
+    k = (te >= 10 ** C.LOG_E_MIN) & (te <= 10 ** C.LOG_E_MAX)
+    tpos = torch.as_tensor(tpos[k], dtype=torch.float32)
+    tdir = torch.as_tensor(tdir[k], dtype=torch.float32).to(dev); tdir = tdir / tdir.norm(dim=1, keepdim=True)
+    d = dirs.to(dev); bc = torch.full((len(d),), -2.0, device=dev); bi = torch.zeros(len(d), dtype=torch.long, device=dev)
+    for lo in range(0, tdir.shape[0], 200_000):
+        c, j = (d @ tdir[lo:lo + 200_000].T).max(1)
+        u = c > bc; bc[u] = c[u]; bi[u] = j[u] + lo
+    ang = torch.rad2deg(torch.arccos(bc.clamp(-1, 1))).cpu()
+    keep = torch.nonzero(ang < max_deg).squeeze(1)[:n_ev]
+    pos = tpos[bi.cpu()[keep]]
+    print(f"CORSIKA: {len(keep)} of {len(d)} test showers within {max_deg} deg of a tau direction", flush=True)
+    centre = torch.as_tensor(m.centroids_ENU, dtype=torch.float32).mean(0)
+    from modules.surrogates import encode_primary
+    prim = encode_primary(dirs[keep], en[keep].float(), pdg[keep], pos, centre)
+    clouds, frames = [], None
+    for si, sp in enumerate(C.SPECIES_NAMES):
+        with h5py.File(f"{H}/{FILES[sp]}", "r") as f:
+            P = int(f["shape"][1]); arr = np.zeros((len(keep), P, 5), np.float32)
+            for r, i in enumerate(keep.tolist()):
+                a = np.asarray(f["showers"][i], dtype=np.float32).reshape(-1, 5); arr[r, :len(a)] = a
+        c = torch.as_tensor(arr)
+        frames = S4.place_clouds_shower(c, pos, dirs[keep], event_ids=keep, species=si); clouds.append(c)
+    return clouds, [None] * len(clouds), prim, frames
+
+
+C8 = os.environ.get("SRC") == "c8"
+batch = corsika_events(NS) if C8 else pool.load(pool.n - NS, pool.n); N = batch[2].shape[0]
+print(f"{N} {'CORSIKA' if C8 else 'scoring'} showers" + ("" if C8 else f" [{pool.n - NS}, {pool.n})") + f", utility {O.UTILITY_MODE} theta {O.TRIG_THETA}, {time.time() - t0:.0f}s", flush=True)
 
 
 class Rec:
@@ -61,7 +103,7 @@ for name, path in LAYS:
 np.savez_compressed(OUT, names=np.array([k for k, _ in LAYS]), th=np.array(TH),
                     **{f"{k}_{f}": v[f] for k, v in res.items() for f in ("a", "nh", "x", "y")},
                     U=np.array([res[k]["U"] for k, _ in LAYS]), rms=np.array([res[k]["rms"] for k, _ in LAYS]))
-print(f"\n### Utility and reconstructability, {N} scoring showers\n")
+print(f"\n### Utility and reconstructability, {N} {'CORSIKA' if C8 else 'scoring'} showers\n")
 print("| Layout | rms radius [m] | Utility | Triggered [%] | " + " | ".join(f"Within {t:g} deg [%]" for t in TH) + " | Median angle of triggered [deg] |")
 print("|---|---|---|---|" + "---|" * len(TH) + "---|")
 for k, _ in LAYS:
