@@ -345,7 +345,7 @@ Utility on the 10,240 scoring showers:
 - Statistics of the layouts: `tmp_rings/run22/b_final_stats.py`; plot of the cluster start against its step-10
   layout: `tmp_rings/run22/b_best_vs_start.png` (`plot_b_best.py`).
 
-**Utility and reconstructability against fixed layouts** (`scripts/paper2/score_layouts_angles.py`, job 65925451,
+**Utility and reconstructability against fixed layouts, at step 100** (`scripts/paper2/score_layouts_angles.py`, job 65925451,
 `tmp_rings/run22/angles_b100.npz`): the best layouts of the three 100-step runs, the step-50 cluster of run 22, the
 uniform grid of paper 1 (119 m spacing) and the 400 m disk (99 detectors); the run's 10,240 scoring showers, kernel,
 reconstruction B and utility. Within theta = share of all scoring showers that trigger (>= 3 hits) and are
@@ -378,7 +378,7 @@ Same, as share of the triggered showers [%]:
 - Per triggered shower the compact layouts are the most precise (21-22 % within 0.25 deg, disk 19 %, uniform grid 13 %).
 - Bias: the run layouts were chosen as best on these same scoring showers, which favours them slightly.
 
-**Same on CORSIKA 8 showers** (`SRC=c8`, job 65928094, `tmp_rings/run22/angles_b100_c8.npz`): Hamza's CORSIKA 8 test
+**Same on CORSIKA 8 showers, at step 100** (`SRC=c8`, job 65928094, `tmp_rings/run22/angles_b100_c8.npz`): Hamza's CORSIKA 8 test
 showers (read in place), each placed at the decay vertex of the run's tau with the closest direction; 2,798 of the
 6,141 test showers have a tau within 3 deg. Same kernel, reconstruction B and utility; the run never saw these showers.
 
@@ -410,6 +410,85 @@ As share of the triggered showers [%]:
 - Statistics: 2,798 showers, so a share of 6 % carries about +-0.45 % (binomial) and a utility of 1.8 about +-0.1;
   the layouts are scored on the same showers, so their differences are less uncertain, but differences below about
   0.1 in utility are not significant without a paired error estimate.
+
+### Continuation to 200 steps (3-4 Dec)
+
+The three runs resumed from their step-100 checkpoints, plus a new run from the uniform grid of paper 1 (119 m
+spacing), all to 200 steps with the same settings (`STARTS="best grid center ugrid" bash slurm/run22_submit.sh btest 200`).
+Utility on the 10,240 scoring showers:
+
+| Start | Step 0 | Best by step 100 | Best by step 200 (step) | Step 200 | Reverts (step: new step size) |
+|---|---|---|---|---|---|
+| Step-50 cluster | 2.05 | 2.36 | **2.44** (120) | 2.38 | 50: 5; 130: 2.5 |
+| Centre | 0.52 | 2.25 | **2.45** (200) | 2.45 | none |
+| Grid | 1.43 | 2.01 | 2.17 (190) | 2.09 | none |
+| Uniform grid | 1.49 | 2.09 | 2.16 (180) | 2.13 | 100: 5 |
+
+![First, best and last layout of the four 200-step runs](figures/run22_limiter_200steps_layouts.png)
+
+First, best and last layout of each run (`scripts/paper2/plot_run22_limiter_layouts.py`, best layouts saved as
+`tmp_rings/run22/b200_<start>.pt`); grey: the region the optimizer allows (within 91 m of a mesh triangle centre).
+
+- No run fell back below its best by more than the tolerance at the end; the centre run, which in run 22 fell from
+  2.05 to 1.80, rose to 2.45.
+- Two end states: the compact starts (cluster, centre) reach about 2.44, the spread starts (grid, uniform grid) about
+  2.16, with detectors in loose groups over the whole slope.
+- The centre run kept growing in size: rms radius 255 m at step 100, 315 m at step 200, while its utility rose.
+
+**Utility and reconstructability at step 200, symbolic scoring showers** (job 66035400, `tmp_rings/run22/angles_b200.npz`;
+same definitions as above; the run layouts were chosen as best on these showers):
+
+| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 284 | 2.439 | 36.1 | **2.38** | **8.28** | 15.98 | 24.03 | 29.86 | 33.95 | **0.58** |
+| Centre start, step 200 best | 315 | **2.447** | 38.3 | 2.19 | 8.04 | **16.46** | **26.07** | 31.95 | 36.15 | 0.59 |
+| Grid start, step 200 best | 506 | 2.167 | **39.4** | 2.03 | 6.85 | 15.11 | 24.65 | **32.02** | **37.03** | 0.68 |
+| Uniform grid start, step 200 best | 513 | 2.155 | **39.4** | 1.80 | 6.80 | 15.15 | 24.58 | 31.54 | 36.59 | 0.70 |
+| Uniform grid | 538 | 1.487 | 35.1 | 1.28 | 4.57 | 10.82 | 19.31 | 26.08 | 31.62 | 0.87 |
+| Disk 400 m | 283 | 1.957 | 33.2 | 1.46 | 6.26 | 13.96 | 22.43 | 27.41 | 31.17 | 0.62 |
+
+As share of the triggered showers [%]:
+
+| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
+|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 6.6 | 22.9 | 44.3 | 66.6 | 82.7 | 94.0 |
+| Centre start, step 200 best | 5.7 | 21.0 | 43.0 | 68.1 | 83.5 | 94.5 |
+| Grid start, step 200 best | 5.2 | 17.4 | 38.4 | 62.6 | 81.3 | 94.0 |
+| Uniform grid start, step 200 best | 4.6 | 17.3 | 38.5 | 62.4 | 80.1 | 92.9 |
+| Uniform grid | 3.6 | 13.0 | 30.9 | 55.1 | 74.4 | 90.2 |
+| Disk 400 m | 4.4 | 18.9 | 42.1 | 67.6 | 82.6 | 94.0 |
+
+**Same on CORSIKA 8 showers** (job 66035405, `tmp_rings/run22/angles_b200_c8.npz`; 2,798 showers, utility about
++-0.1 each):
+
+| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 284 | **2.023** | 24.9 | **4.07** | **7.01** | **11.40** | 16.15 | 20.55 | 23.84 | **0.57** |
+| Centre start, step 200 best | 315 | 1.908 | 26.3 | 3.25 | 6.50 | 11.37 | **16.65** | 21.37 | 25.05 | 0.64 |
+| Grid start, step 200 best | 506 | 1.670 | 27.8 | 3.40 | 5.58 | 9.61 | 16.19 | **22.37** | 26.13 | 0.78 |
+| Uniform grid start, step 200 best | 513 | 1.666 | **28.0** | 3.40 | 5.50 | 9.47 | 15.65 | 21.77 | **26.23** | 0.82 |
+| Uniform grid | 538 | 1.685 | 26.3 | 3.11 | 5.50 | 9.76 | 14.72 | 19.26 | 24.05 | 0.82 |
+| Disk 400 m | 283 | 1.792 | 24.4 | 3.54 | 5.93 | 10.01 | 14.83 | 20.05 | 23.27 | 0.72 |
+
+As share of the triggered showers [%]:
+
+| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
+|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 16.4 | 28.1 | 45.8 | 64.8 | 82.5 | 95.7 |
+| Centre start, step 200 best | 12.4 | 24.7 | 43.2 | 63.3 | 81.2 | 95.2 |
+| Grid start, step 200 best | 12.2 | 20.1 | 34.6 | 58.2 | 80.5 | 94.0 |
+| Uniform grid start, step 200 best | 12.1 | 19.6 | 33.8 | 55.9 | 77.7 | 93.6 |
+| Uniform grid | 11.8 | 20.9 | 37.0 | 55.9 | 73.1 | 91.3 |
+| Disk 400 m | 14.5 | 24.3 | 40.9 | 60.7 | 82.0 | 95.2 |
+
+- Symbolic showers: the two compact layouts lead (2.44-2.45, 25 % over the disk, 64 % over the uniform grid);
+  the spread layouts reach 2.16.
+- CORSIKA showers: only the compact layouts beat the fixed ones. The cluster start rose from 1.91 (step 100) to 2.02,
+  13 % over the disk, and leads at every angle up to 0.5 deg. The two spread layouts fell from 1.79 (grid, step
+  100) to 1.67, level with the uniform grid they started from (1.69) and below the disk (1.79): their gain on the
+  symbolic showers between steps 100 and 200 does not carry over to CORSIKA.
+- The spread layouts' advantage is the trigger share (28 % against 25 %), which pays at 1 deg and wider; per
+  triggered shower they are the least precise of the optimized layouts.
 
 ## Soft edge on the fixed layouts
 
