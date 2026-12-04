@@ -490,6 +490,68 @@ As share of the triggered showers [%]:
 - The spread layouts' advantage is the trigger share (28 % against 25 %), which pays at 1 deg and wider; per
   triggered shower they are the least precise of the optimized layouts.
 
+**Same CORSIKA 8 showers, analytical fits** (job 66040070: hit dumps of the six layouts with run 22's kernel,
+`score_all.py RECO=dump`, `tmp_rings/run22/anac8/hits`; job 66040076: fits; table `scripts/paper2/anac8_table.py`,
+`tmp_rings/run22/anac8/tables.md`). Hits = expected count >= 1 and a time; a shower without a fit counts as 180 deg;
+utility = run 22's (step trigger on the dumped expected counts, reward centred on 0.25 deg).
+
+LlhamaFit v1 (`ana_fit_hits.py v1`, `TAMBOPT_ANA_MODEL=llhama`):
+
+| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 284 | 1.180 | 24.9 | 1.00 | 3.65 | 8.54 | 14.55 | 18.58 | 22.02 | 0.80 |
+| Centre start, step 200 best | 315 | 1.126 | 26.3 | 0.86 | 3.43 | 8.33 | 14.72 | 19.69 | 22.94 | 0.82 |
+| Grid start, step 200 best | 506 | 0.766 | 27.8 | 0.46 | 2.14 | 5.90 | 11.51 | 16.87 | 22.37 | 1.34 |
+| Uniform grid start, step 200 best | 513 | 0.764 | 28.0 | 0.50 | 2.36 | 5.90 | 11.94 | 17.33 | 21.84 | 1.25 |
+| Uniform grid | 538 | 0.761 | 26.3 | 0.32 | 2.43 | 5.79 | 11.47 | 15.65 | 19.91 | 1.31 |
+| Disk 400 m | 283 | 1.168 | 24.4 | 1.22 | 3.61 | 8.15 | 13.87 | 18.23 | 21.94 | 0.82 |
+
+As share of the triggered showers [%]:
+
+| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
+|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 4.0 | 14.6 | 34.3 | 58.4 | 74.6 | 88.4 |
+| Centre start, step 200 best | 3.3 | 13.0 | 31.7 | 56.0 | 74.9 | 87.2 |
+| Grid start, step 200 best | 1.7 | 7.7 | 21.2 | 41.4 | 60.7 | 80.5 |
+| Uniform grid start, step 200 best | 1.8 | 8.4 | 21.0 | 42.6 | 61.9 | 77.9 |
+| Uniform grid | 1.2 | 9.2 | 22.0 | 43.6 | 59.4 | 75.6 |
+| Disk 400 m | 5.0 | 14.8 | 33.3 | 56.7 | 74.6 | 89.8 |
+
+Plane fit through the hits alone (`score_variant_hits.py --plane`, no network; the seed of reconstruction B):
+
+| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 284 | 1.667 | 24.9 | 4.04 | 5.58 | 8.93 | 14.37 | 19.05 | 22.34 | 0.78 |
+| Centre start, step 200 best | 315 | 1.655 | 26.3 | 3.29 | 5.47 | 9.58 | 14.94 | 20.16 | 23.37 | 0.80 |
+| Grid start, step 200 best | 506 | 1.594 | 27.8 | 3.50 | 5.61 | 8.68 | 14.19 | 20.05 | 23.98 | 0.97 |
+| Uniform grid start, step 200 best | 513 | 1.493 | 28.0 | 3.22 | 5.00 | 8.04 | 13.87 | 19.87 | 24.20 | 1.02 |
+| Uniform grid | 538 | 1.402 | 26.3 | 2.86 | 4.90 | 7.97 | 13.26 | 17.19 | 21.66 | 0.99 |
+| Disk 400 m | 283 | 1.571 | 24.4 | 3.65 | 5.33 | 8.43 | 13.15 | 18.26 | 21.73 | 0.89 |
+
+As share of the triggered showers [%]:
+
+| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
+|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 16.2 | 22.4 | 35.9 | 57.7 | 76.5 | 89.7 |
+| Centre start, step 200 best | 12.5 | 20.8 | 36.4 | 56.8 | 76.6 | 88.9 |
+| Grid start, step 200 best | 12.6 | 20.2 | 31.2 | 51.0 | 72.1 | 86.2 |
+| Uniform grid start, step 200 best | 11.5 | 17.9 | 28.7 | 49.5 | 70.9 | 86.4 |
+| Uniform grid | 10.9 | 18.6 | 30.3 | 50.3 | 65.3 | 82.2 |
+| Disk 400 m | 14.9 | 21.8 | 34.5 | 53.8 | 74.7 | 88.9 |
+
+Check: reconstruction B on the same dumps reproduces the CORSIKA table above to the digit in every angle column; its
+utility is 0.01-0.02 lower (1.663-2.009), from the trigger term computed on the stored counts.
+
+- With either analytical fit the compact layouts lead: LlhamaFit v1 1.18 (cluster) and 1.13 (centre) against 1.17 for
+  the 400 m disk and 0.76-0.77 for all three spread layouts; the plane fit 1.67 / 1.66 against 1.57 (disk) and
+  1.40 (uniform grid).
+- The cluster start is level with the disk under LlhamaFit v1 (1.18 against 1.17, within the +-0.1 error): its gain
+  over the disk with reconstruction B (2.02 against 1.79) depends on the reconstruction it was optimized with.
+- Under LlhamaFit v1 the spread layouts gain nothing over the uniform grid (0.77 against 0.76); under the plane fit
+  the grid start gains 0.19 over it.
+- Reconstruction B is ahead of both fits on every layout (cluster: 2.02 against 1.67 plane fit and 1.18 LlhamaFit v1),
+  most at 0.25 to 0.5 deg; at 0.1 deg the plane fit is level with B (4.0 against 4.1 % for the cluster).
+
 ## Soft edge on the fixed layouts
 
 Reconstruction B, nearest-point kernel with the hard cut against the soft edge of ±5 m, scored with `score_all.py`
