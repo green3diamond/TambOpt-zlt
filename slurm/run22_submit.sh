@@ -51,6 +51,34 @@ if [ $WHAT = btest ]; then
     sbatch --parsable -p serial_requeue -t 00:01:00 --mem=100m -J run22b_${STEPS}_ended --mail-type=END -d afterany$LAST --wrap="echo done" -o /dev/null
     exit 0
 fi
+# blbfgs (after btest 200): chunked L-BFGS polish (scripts/04_optimize_lbfgs_kernel.py run_lbfgs) from the best layout of
+# each btest run, in a NEW output folder (<btest suffix>_lbfgs, seeded with a copy of the btest run's opt_state.pt, so
+# the Adam stage is skipped and the btest folders stay untouched). LBFGS_CHUNKS chunks of 4,096 showers (default 10),
+# up to 40 closures each; the closure is the plain backpropagated utility (no clipping, no hit-boundary term).
+if [ $WHAT = blbfgs ]; then
+    STEPS=${2:-200}; NCH=${LBFGS_CHUNKS:-10}
+    PLAT="--plateau-every 10 --plateau-patience 4 --plateau-factor 0.5 --plateau-tol 0.05 --plateau-min-frac 0.0333333 --n-score 10240"
+    COMMON="BATCH=5120 ACCUM=1 CHUNK=0 SCORE_CHUNK=0 CKPT_EVERY=10 CHAIN=1 LBFGS_CHUNKS=$NCH LBFGS_EVENTS=4096 LBFGS_MAXITER=40"
+    D=/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/zdimitrov/detector_optimization_v6/21_malata_symbolic
+    LAST=""
+    for s in ${STARTS:-best grid center ugrid}; do
+        init=$s; [ $s = best ] && init=$T/run22/center_best50.pt
+        [ $s = ugrid ] && init=$D/diagnostics/paper1/ugrid.pt
+        src=$D/test_v6_run_04_optimize_lbfgs_kernel_run22b_bnd${BND}_revert_clip75_lr10_${s}_b5120
+        suf=run22b_bnd${BND}_revert_clip75_lr10_${s}_b5120_lbfgs
+        dst=$D/test_v6_run_04_optimize_lbfgs_kernel_$suf
+        mkdir -p $dst; [ -f $dst/opt_state.pt ] || cp $src/opt_state.pt $dst/opt_state.pt
+        SB="sbatch --parsable --chdir=$W -p gpu_requeue -t 08:00:00 --mail-type=NONE -J r22l_$s -o $LOG/opt_%j-%x.out"
+        j=$(env $KERNEL $UTIL $COMMON SUFFIX_OVERRIDE=$suf XARGS="$RECON $LIMIT $PLAT" $SB slurm/kernel_opt_run19.sh $init swgotrig 0 10 $STEPS)
+        echo "blbfgs $s: first job $j"
+        for c in $(seq $NCONT); do
+            j=$(env $KERNEL $UTIL $COMMON SUFFIX_OVERRIDE=$suf XARGS="$RECON $LIMIT $PLAT" PREV_JOB=$j $SB -d afternotok:$j slurm/kernel_opt_run19.sh $init swgotrig 0 10 $STEPS)
+        done
+        echo "blbfgs $s: last job $j"; LAST="$LAST:$j"
+    done
+    sbatch --parsable -p serial_requeue -t 00:01:00 --mem=100m -J run22b_lbfgs_ended --mail-type=END -d afterany$LAST --wrap="echo done" -o /dev/null
+    exit 0
+fi
 PLAT="--plateau-every 25 --plateau-patience 4 --plateau-factor 0.5 --plateau-tol 0.05 --plateau-min-frac 0.0333333 --n-score 10240"
 COMMON="BATCH=5120 ACCUM=1 CHUNK=0 SCORE_CHUNK=0 CKPT_EVERY=10 CHAIN=1"
 for s in grid center; do
