@@ -495,6 +495,120 @@ utility is 0.01-0.02 lower (1.663-2.009), from the trigger term computed on the 
 - Reconstruction B is ahead of both fits on every layout (cluster: 2.02 against 1.67 plane fit and 1.18 LlhamaFit v1),
   most at 0.25 to 0.5 deg; at 0.1 deg the plane fit is level with B (4.0 against 4.1 % for the cluster).
 
+### The same layouts with Poisson counts (4 Dec)
+
+All tables above, and the optimization itself, are noise-free: a hit is an expected count >= 1 with a time (a fixed
+threshold on the expectation, not a draw and not the probability 1 - exp(-mu)), and the utility's trigger is the
+smoothed version of that threshold. Here the counts are drawn from Poisson (`score_layouts_angles.py COUNTING=poisson`,
+Stage 4's counting: E and T zeroed where no particle arrived, hit = a counted particle with a time; for the analytical
+fits `ana_fit_hits.py --poisson 7` / `score_variant_hits.py --plane --poisson 7` on the noise-free dumps, same draws for
+both fits). Times stay at their expected values (no time noise), no background. The utility's trigger term stays on the
+expected counts (as in Stage 4), so the utility moves less than the hit columns; draws are fixed per layout (seed 0 / 7).
+
+Symbolic scoring showers, reconstruction B (job 66046451, `tmp_rings/run22/angles_b200_poisson.npz`):
+
+| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 284 | 1.915 | 59.0 | 2.29 | 6.94 | 14.37 | 24.50 | 34.10 | 45.21 | 1.44 |
+| Centre start, step 200 best | 315 | 1.955 | 61.6 | 1.91 | 7.03 | 15.61 | 26.87 | 37.42 | 48.81 | 1.30 |
+| Grid start, step 200 best | 506 | 1.760 | 64.1 | 1.92 | 6.34 | 14.19 | 25.70 | 37.61 | 49.83 | 1.44 |
+| Uniform grid start, step 200 best | 513 | 1.761 | 64.3 | 1.82 | 6.04 | 14.36 | 25.34 | 36.95 | 49.78 | 1.51 |
+| Uniform grid | 538 | 1.084 | 63.1 | 0.96 | 3.68 | 9.54 | 19.55 | 31.37 | 46.02 | 2.03 |
+| Disk 400 m | 283 | 1.589 | 56.3 | 1.58 | 5.77 | 12.77 | 22.75 | 32.19 | 42.91 | 1.49 |
+
+As share of the triggered showers [%]:
+
+| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
+|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 3.9 | 11.8 | 24.4 | 41.5 | 57.8 | 76.6 |
+| Centre start, step 200 best | 3.1 | 11.4 | 25.3 | 43.6 | 60.7 | 79.2 |
+| Grid start, step 200 best | 3.0 | 9.9 | 22.1 | 40.1 | 58.7 | 77.8 |
+| Uniform grid start, step 200 best | 2.8 | 9.4 | 22.3 | 39.4 | 57.4 | 77.4 |
+| Uniform grid | 1.5 | 5.8 | 15.1 | 31.0 | 49.7 | 72.9 |
+| Disk 400 m | 2.8 | 10.2 | 22.7 | 40.4 | 57.2 | 76.2 |
+
+CORSIKA 8 showers, reconstruction B (job 66046453, `tmp_rings/run22/angles_b200_c8_poisson.npz`):
+
+| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 284 | 1.663 | 69.4 | 3.93 | 6.15 | 9.76 | 15.55 | 23.62 | 37.31 | 4.37 |
+| Centre start, step 200 best | 315 | 1.674 | 70.5 | 3.36 | 6.15 | 10.26 | 16.62 | 24.98 | 39.10 | 4.04 |
+| Grid start, step 200 best | 506 | 1.461 | 72.1 | 3.36 | 5.04 | 8.65 | 14.44 | 24.09 | 40.14 | 4.17 |
+| Uniform grid start, step 200 best | 513 | 1.472 | 72.3 | 3.75 | 5.54 | 8.54 | 15.62 | 24.02 | 40.35 | 4.07 |
+| Uniform grid | 538 | 1.409 | 73.4 | 2.86 | 5.22 | 8.65 | 14.65 | 22.94 | 40.67 | 4.10 |
+| Disk 400 m | 283 | 1.475 | 67.5 | 3.47 | 5.25 | 9.22 | 14.44 | 22.19 | 35.20 | 4.59 |
+
+As share of the triggered showers [%]:
+
+| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
+|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 5.7 | 8.9 | 14.1 | 22.4 | 34.0 | 53.8 |
+| Centre start, step 200 best | 4.8 | 8.7 | 14.6 | 23.6 | 35.4 | 55.5 |
+| Grid start, step 200 best | 4.7 | 7.0 | 12.0 | 20.0 | 33.4 | 55.7 |
+| Uniform grid start, step 200 best | 5.2 | 7.7 | 11.8 | 21.6 | 33.2 | 55.8 |
+| Uniform grid | 3.9 | 7.1 | 11.8 | 20.0 | 31.3 | 55.4 |
+| Disk 400 m | 5.1 | 7.8 | 13.7 | 21.4 | 32.9 | 52.1 |
+
+CORSIKA 8 showers, LlhamaFit v1 with Poisson hits (job 66046456, `tmp_rings/run22/anac8p/`):
+
+| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 284 | 0.383 | 69.4 | 0.36 | 1.25 | 3.04 | 7.54 | 15.58 | 31.24 | 6.04 |
+| Centre start, step 200 best | 315 | 0.315 | 70.7 | 0.21 | 0.89 | 2.72 | 7.54 | 16.19 | 33.17 | 5.52 |
+| Grid start, step 200 best | 506 | 0.258 | 72.3 | 0.21 | 0.75 | 2.64 | 7.15 | 15.55 | 33.63 | 5.53 |
+| Uniform grid start, step 200 best | 513 | 0.278 | 73.5 | 0.11 | 0.89 | 2.29 | 6.65 | 15.26 | 34.95 | 5.47 |
+| Uniform grid | 538 | 0.228 | 72.9 | 0.11 | 0.71 | 2.64 | 7.58 | 16.55 | 35.63 | 5.17 |
+| Disk 400 m | 283 | 0.310 | 68.3 | 0.11 | 1.04 | 2.93 | 6.93 | 14.47 | 30.84 | 5.89 |
+
+As share of the triggered showers [%]:
+
+| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
+|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 0.5 | 1.8 | 4.4 | 10.9 | 22.5 | 45.0 |
+| Centre start, step 200 best | 0.3 | 1.3 | 3.8 | 10.7 | 22.9 | 46.9 |
+| Grid start, step 200 best | 0.3 | 1.0 | 3.7 | 9.9 | 21.5 | 46.5 |
+| Uniform grid start, step 200 best | 0.1 | 1.2 | 3.1 | 9.0 | 20.8 | 47.6 |
+| Uniform grid | 0.1 | 1.0 | 3.6 | 10.4 | 22.7 | 48.9 |
+| Disk 400 m | 0.2 | 1.5 | 4.3 | 10.1 | 21.2 | 45.1 |
+
+CORSIKA 8 showers, plane fit through the Poisson hits:
+
+| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 284 | 0.665 | 69.4 | 2.00 | 2.57 | 3.82 | 5.68 | 9.83 | 22.62 | 9.17 |
+| Centre start, step 200 best | 315 | 0.623 | 70.7 | 1.72 | 2.29 | 3.36 | 5.36 | 9.94 | 22.09 | 8.85 |
+| Grid start, step 200 best | 506 | 0.548 | 72.3 | 1.82 | 2.29 | 3.11 | 5.08 | 9.22 | 20.98 | 9.70 |
+| Uniform grid start, step 200 best | 513 | 0.585 | 73.5 | 1.93 | 2.43 | 3.50 | 4.97 | 9.76 | 21.87 | 9.44 |
+| Uniform grid | 538 | 0.508 | 72.9 | 1.39 | 2.11 | 3.18 | 6.04 | 11.22 | 23.23 | 9.37 |
+| Disk 400 m | 283 | 0.608 | 68.3 | 1.93 | 2.57 | 3.47 | 5.61 | 9.79 | 21.09 | 8.97 |
+
+As share of the triggered showers [%]:
+
+| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
+|---|---|---|---|---|---|---|
+| Cluster start, step 200 best | 2.9 | 3.7 | 5.5 | 8.2 | 14.2 | 32.6 |
+| Centre start, step 200 best | 2.4 | 3.2 | 4.7 | 7.6 | 14.0 | 31.2 |
+| Grid start, step 200 best | 2.5 | 3.2 | 4.3 | 7.0 | 12.7 | 29.0 |
+| Uniform grid start, step 200 best | 2.6 | 3.3 | 4.8 | 6.8 | 13.3 | 29.8 |
+| Uniform grid | 1.9 | 2.9 | 4.4 | 8.3 | 15.4 | 31.9 |
+| Disk 400 m | 2.8 | 3.8 | 5.1 | 8.2 | 14.3 | 30.9 |
+
+- Poisson counting roughly doubles the trigger share (CORSIKA: 24-28 % to 68-73 %; symbolic: 33-39 % to 56-64 %):
+  detectors below an expected count of 1 now fire with probability 1 - exp(-mu), and many weak, far-off detectors
+  add up to 3 hits. Those showers are poorly reconstructed (median error of the triggered: 1.3-2.0 deg symbolic,
+  4-4.6 deg CORSIKA, against 0.6-0.9 deg noise-free).
+- Reconstruction B: the optimized layouts still lead on the symbolic showers (1.92-1.96 compact, 1.76 spread, against
+  1.59 disk and 1.08 uniform grid). On CORSIKA the compact layouts lead (1.66-1.67) and the spread layouts are level
+  with the disk (1.46-1.47 against 1.48) and the uniform grid (1.41); within the +-0.1 error only the compact lead
+  over the disk (about 0.19) is clear.
+- The centre start is level with or slightly ahead of the cluster start under Poisson counts (symbolic 1.96 against
+  1.92, CORSIKA 1.67 against 1.66), the reverse of the noise-free order.
+- Analytical fits break down with Poisson hits: LlhamaFit v1 0.23-0.38, the plane fit 0.51-0.67 (noise-free:
+  0.76-1.18 and 1.40-1.67). Both use every counted hit with equal weight, so the extra single-particle hits far
+  from the axis dominate. The order is unchanged (compact >= disk > spread and uniform grid), but the margins are
+  within the error. A hit selection (e.g. >= 2 particles) or count weighting would be needed before these numbers
+  say anything about the layouts.
+
 ## Soft edge on the fixed layouts
 
 Reconstruction B, nearest-point kernel with the hard cut against the soft edge of ±5 m, scored with `score_all.py`
