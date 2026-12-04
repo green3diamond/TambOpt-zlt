@@ -60,7 +60,11 @@ def draw(fig_name):
     sub = np.atleast_1d(sub).ravel()
     for s, k in zip(sub, idx):
         _, title, N = TESTS[k]; rows = tables[k]
-        ax_u, ax_p = s.subplots(1, 2, gridspec_kw=dict(width_ratios=[1.3, 7]))
+        split = fig_name == "noisy"                                       # noisy: triggered on its own axis
+        if split:
+            ax_u, ax_t, ax_p = s.subplots(1, 3, gridspec_kw=dict(width_ratios=[1.3, 1.3, 6], wspace=0.45))
+        else:
+            ax_u, ax_p = s.subplots(1, 2, gridspec_kw=dict(width_ratios=[1.3, 7])); ax_t = None
         bars = []                                                         # (value row, colour, hatched)
         for name, lab, col, lb in LAY:
             bars.append((rows[name], col, False, lb is None))       # lb None = a fixed layout
@@ -71,14 +75,23 @@ def draw(fig_name):
             kw = dict(facecolor="white", edgecolor=col, hatch="////", linestyle="--", linewidth=1.0) if h else \
                 dict(facecolor=col, edgecolor="black" if fixed else "white", linewidth=1.0 if fixed else 0.6)
             ax_u.bar(o, v[0], w, **kw)
-            x = np.arange(len(QTY)) + o; p = np.array(v[1:]) / 100.0
-            err = 100 * np.sqrt(p * (1 - p) / N)
-            ax_p.bar(x, v[1:], w, yerr=err, error_kw=dict(elinewidth=0.6, capsize=0, ecolor="#666666"), **kw)
+            p = np.array(v[1:]) / 100.0; err = 100 * np.sqrt(p * (1 - p) / N)
+            ek = dict(elinewidth=0.6, capsize=0, ecolor="#666666")
+            if split:
+                ax_t.bar(o, v[1], w, yerr=err[0], error_kw=ek, **kw)
+                ax_p.bar(np.arange(len(QTY) - 1) + o, v[2:], w, yerr=err[1:], error_kw=ek, **kw)
+            else:
+                ax_p.bar(np.arange(len(QTY)) + o, v[1:], w, yerr=err, error_kw=ek, **kw)
         print(f"[{fig_name}] {title}: " + ", ".join(f"{LAY[i][1]} U={rows[LAY[i][0]][0]:.3f}" for i in range(len(LAY))))
         ax_u.set_xticks([0]); ax_u.set_xticklabels(["Utility"]); ax_u.set_xlim(-0.5, 0.5)
-        ax_p.set_xticks(np.arange(len(QTY))); ax_p.set_xticklabels(QTY)
+        q = QTY[1:] if split else QTY
+        ax_p.set_xticks(np.arange(len(q))); ax_p.set_xticklabels(q)
         ax_p.set_ylabel("Share of all showers [%]", color="#666666"); ax_u.set_ylabel("Utility", color="#666666")
-        for a in (ax_u, ax_p):
+        if split:
+            ax_t.set_xticks([0]); ax_t.set_xticklabels(["Triggered"]); ax_t.set_xlim(-0.5, 0.5)
+            ax_t.set_ylabel("Triggered, of all showers [%]", color="#666666")
+            ax_p.set_ylabel("Triggered and within θ, of all showers [%]", color="#666666")
+        for a in [x for x in (ax_u, ax_t, ax_p) if x is not None]:
             a.spines[["top", "right"]].set_visible(False); a.grid(axis="y", color="#e5e5e5", lw=0.6); a.set_axisbelow(True)
             a.tick_params(colors="#444444", labelsize=9)
         s.suptitle(f"{title}  ({N:,} showers)", fontsize=12, x=0.02, ha="left", color="#191919")
