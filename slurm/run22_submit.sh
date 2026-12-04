@@ -51,6 +51,37 @@ if [ $WHAT = btest ]; then
     sbatch --parsable -p serial_requeue -t 00:01:00 --mem=100m -J run22b_${STEPS}_ended --mail-type=END -d afterany$LAST --wrap="echo done" -o /dev/null
     exit 0
 fi
+# bc8 [steps] (after btest 200): Adam with the limiter on CORSIKA 8 training showers (--pool c8: Hamza's combined_<species>.h5,
+# read in place, disjoint from the *_test.h5 scoring showers), starting from each btest run's LAST step-200 layout
+# (tmp_rings/run22/last200_<start>.pt), fresh optimizer, NEW output folders <btest suffix>_c8ft; scoring set = the
+# last N_SCORE (default 4096) showers of the CORSIKA pool. C8N = showers held in memory (default 20000).
+# bc8smoke: the same on gpu_test, 1,000 showers, 2 steps.
+if [ $WHAT = bc8 ] || [ $WHAT = bc8smoke ]; then
+    STEPS=${2:-100}; C8N=${C8N:-20000}; NS=${N_SCORE:-4096}
+    PLAT="--plateau-every 10 --plateau-patience 4 --plateau-factor 0.5 --plateau-tol 0.05 --plateau-min-frac 0.0333333"
+    COMMON="BATCH=5120 ACCUM=1 CHUNK=0 SCORE_CHUNK=0 CKPT_EVERY=10 CHAIN=1"
+    LAST=""
+    for s in ${STARTS:-best grid center ugrid}; do
+        init=$T/run22/last200_$s.pt; suf=run22b_bnd${BND}_revert_clip75_lr10_${s}_b5120_c8ft
+        if [ $WHAT = bc8smoke ]; then
+            env $KERNEL $UTIL BATCH=256 ACCUM=1 CHUNK=8 SCORE_CHUNK=64 CKPT_EVERY=1 SUFFIX_OVERRIDE=${suf}_smoke \
+                XARGS="$RECON $LIMIT $PLAT --pool c8 --c8-showers 1000 --n-score 256 --log-every 1" \
+                sbatch --parsable --chdir=$W -p gpu_test -t 00:45:00 --mem=64g --constraint="" --no-requeue --mail-type=NONE \
+                -J r22c8_smoke -o $T/run22/bc8smoke_%j.out slurm/kernel_opt_run19.sh $init swgotrig 0 10 2
+            exit 0
+        fi
+        SB="sbatch --parsable --chdir=$W -p gpu_requeue -t 08:00:00 --mail-type=NONE -J r22c8_$s -o $LOG/opt_%j-%x.out"
+        X="$RECON $LIMIT $PLAT --pool c8 --c8-showers $C8N --n-score $NS"
+        j=$(env $KERNEL $UTIL $COMMON SUFFIX_OVERRIDE=$suf XARGS="$X" $SB slurm/kernel_opt_run19.sh $init swgotrig 0 10 $STEPS)
+        echo "bc8 $s: first job $j"
+        for c in $(seq $NCONT); do
+            j=$(env $KERNEL $UTIL $COMMON SUFFIX_OVERRIDE=$suf XARGS="$X" PREV_JOB=$j $SB -d afternotok:$j slurm/kernel_opt_run19.sh $init swgotrig 0 10 $STEPS)
+        done
+        echo "bc8 $s: last job $j"; LAST="$LAST:$j"
+    done
+    sbatch --parsable -p serial_requeue -t 00:01:00 --mem=100m -J run22b_c8ft_ended --mail-type=END -d afterany$LAST --wrap="echo done" -o /dev/null
+    exit 0
+fi
 # blbfgs (after btest 200): chunked L-BFGS polish (scripts/04_optimize_lbfgs_kernel.py run_lbfgs) from the best layout of
 # each btest run, in a NEW output folder (<btest suffix>_lbfgs, seeded with a copy of the btest run's opt_state.pt, so
 # the Adam stage is skipped and the btest folders stay untouched). LBFGS_CHUNKS chunks of 4,096 showers (default 10),
