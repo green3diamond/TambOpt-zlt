@@ -1,6 +1,8 @@
 """Score a recon_variants.py model on hit dumps (score_all.py RECO=dump, which also stores the energy channel E), on
 CPU: per layout <ps dir>/<name>.npz as ana_fit_hits.py --ps (a = 180 deg for showers without >= 3 hits), for
 sig_ps_table.py. --plane <ps dir>: also the plane fit through the hits alone (rv_plane_seed.plane_fit, no network).
+--poisson <seed>: the plane fit's hits from Poisson counts n ~ Poisson(mu) (hit = n >= 1 and a time; the same draws as
+ana_fit_hits.py --poisson <seed>), its triggered selection >= 3 such hits; the network keeps the expected inputs.
 
     python score_variant_hits.py <variant out dir> <start recon dir> <ps dir> [--plane <ps dir>] <hits.pt> ...
 """
@@ -14,6 +16,7 @@ import rv_plane_seed as PS  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("model"); ap.add_argument("start"); ap.add_argument("ps"); ap.add_argument("--plane", default="")
+ap.add_argument("--poisson", type=int, default=None)
 ap.add_argument("hits", nargs="+")
 args = ap.parse_args()
 torch.set_num_threads(int(os.environ.get("SLURM_CPUS_PER_TASK", "4")))
@@ -37,12 +40,19 @@ for f in args.hits:
     with torch.no_grad():
         pred = torch.cat([v.predict(model, RV.take(b, torch.arange(lo, min(lo + 1024, N), device=RV.DEV)))
                           for lo in range(0, N, 1024)])
-        res = [(args.ps, RV.angle_deg(pred, b["target"]).cpu().numpy())]
+        res = [(args.ps, RV.angle_deg(pred, b["target"]).cpu().numpy(), cm)]
         if args.plane:
-            res.append((args.plane, RV.angle_deg(PS.plane_fit(b, PS.fit_weights(b)["hits"])["d"].float(), b["target"]).cpu().numpy()))
-    for d, a in res:
-        np.savez(f"{d}/{name}.npz", a=np.where(cm, a, 180.0).astype(np.float32), ok=cm, trig=trig, a_raw=a.astype(np.float32))
-        at = a[cm]
-        print(f"[{name}] {os.path.basename(d.rstrip('/'))}: triggered {int(cm.sum())} of {N}  median {np.median(at):.3f} deg  "
+            bp = b
+            if args.poisson is not None:
+                g = torch.Generator().manual_seed(args.poisson)
+                npo = torch.poisson(H["n"].clamp(min=0).double(), generator=g).to(H["n"].dtype)
+                bp = dict(b, mu=npo.float().to(RV.DEV))
+                cmp = ((npo >= 1) & (H["t"] > 0)).sum(1).numpy() >= 3
+            ap_ = RV.angle_deg(PS.plane_fit(bp, PS.fit_weights(bp)["hits"])["d"].float(), b["target"]).cpu().numpy()
+            res.append((args.plane, ap_, cmp if args.poisson is not None else cm))
+    for d, a, ok in res:
+        np.savez(f"{d}/{name}.npz", a=np.where(ok, a, 180.0).astype(np.float32), ok=ok, trig=trig, a_raw=a.astype(np.float32))
+        at = a[ok]
+        print(f"[{name}] {os.path.basename(d.rstrip('/'))}: triggered {int(ok.sum())} of {N}  median {np.median(at):.3f} deg  "
               + "  ".join(f"<={c:g}: {100 * np.mean(at < c):.1f} %" for c in RV.THR), flush=True)
 print("done", flush=True)
