@@ -4,6 +4,7 @@ step trigger on the dumped expected counts, lambda 0), trigger share (>= 3 hits:
 all showers that trigger and are reconstructed within theta; per method one table, plus the share of triggered.
 
     python anac8_table.py <hits dir> <layout,...> label=<method dir> ... [--poisson <seed>]
+The trigger column uses the fit's own hit count when its npz has one (ana_fit_hits.py nhit, e.g. with --bg).
 --poisson <seed>: hits from Poisson counts (the draws of ana_fit_hits.py --poisson <seed>); the trigger term of the
 utility stays on the expected counts (as Stage 4).
 """
@@ -29,7 +30,8 @@ for k in LAY:
 for lab, d in MET:
     rows = []
     for k in LAY:
-        a = np.load(f"{d}/{k}.npz")["a"].astype(np.float64); r = D[k]; tr = r["nh"] >= 3
+        z = np.load(f"{d}/{k}.npz"); a = z["a"].astype(np.float64); r = D[k]
+        tr = (z["nhit"] >= 3) if "nhit" in z else (r["nh"] >= 3)     # the fit's own hits (ana_fit_hits.py, e.g. with background)
         a = np.where(np.isfinite(a), a, 180.0)
         U = SC * np.mean(r["rb"] * sig((THETA - a) / WIDTH))
         rows.append((k, r["rms"], U, tr, a))

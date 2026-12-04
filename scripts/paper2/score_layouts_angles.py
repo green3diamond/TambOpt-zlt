@@ -9,7 +9,9 @@ corsika_events); --n = the most showers to use.
 COUNTING=poisson: Poisson-drawn particle counts (Stage 4's --counting poisson; E and T zeroed where nothing arrived),
 hit = a counted particle and a time; the utility's trigger term stays on the expected counts (as in Stage 4). With
 TAMBOPT_TIME_NOISE=1 the mean time model draws its Gaussian time scatter. Counts and times are reseeded per layout
-(seed 0). No background.
+(seed 0).
+BG_NS=<window ns> [GATE=knn23|none]: cosmic background in one readout window and the kNN 2-of-3 gate (Stage 4's
+NoisyGated, rate TAMBOPT_BG_RATE); hit = read out with a time. Draws from the same per-layout generator.
 """
 import importlib.util, os, sys, time
 import numpy as np, torch
@@ -86,15 +88,17 @@ class Rec:
         with torch.no_grad():
             d = torch.nn.functional.normalize(out[:, :3], dim=-1); dt = torch.nn.functional.normalize(self.prim[:, :3], dim=-1)
             self.a.append(torch.rad2deg(2 * torch.atan2((d - dt).norm(dim=-1), (d + dt).norm(dim=-1))).float().cpu())
-            h = (feats[..., 3] > 0) if POIS else ((self.kern.mu >= 1) & (feats[..., 3] > 0))
+            h = (feats[..., 3] > 0) if (POIS or BG > 0) else ((self.kern.mu >= 1) & (feats[..., 3] > 0))
             self.hit.append(h.sum(-1).cpu())
         return out
 
 
 CH = [256]
 POIS = os.environ.get("COUNTING", "none") == "poisson"
-RESP = dict(counting="poisson", surrogate=None, p_min=0.0, window_ns=0.0, gate="none", t_fallback_us=27.7, track_seen=False) if POIS else None
-print(f"counting {'poisson' if POIS else 'expected'}, time model {TM.MODEL} noise {TM.NOISE:g}", flush=True)
+BG = float(os.environ.get("BG_NS", "0")); GATE = os.environ.get("GATE", "knn23" if BG > 0 else "none")
+RESP = (dict(counting="poisson" if POIS else "none", surrogate=None, p_min=0.0, window_ns=BG, gate=GATE, t_fallback_us=27.7,
+             track_seen=False) if (POIS or BG > 0) else None)
+print(f"counting {'poisson' if POIS else 'expected'}, background {BG:g} ns, gate {GATE}, time model {TM.MODEL} noise {TM.NOISE:g}", flush=True)
 res = {}
 for name, path in LAYS:
     e, n = S4.init_layout(m, path, dev)
@@ -102,7 +106,7 @@ for name, path in LAYS:
         rec, us = Rec(), []
         try:
             xy = S4.LearnableXY(e.clone(), n.clone(), device=str(dev)).to(dev); TM.reseed(0)
-            gen = torch.Generator(device=dev).manual_seed(0) if POIS else None
+            gen = torch.Generator(device=dev).manual_seed(0) if RESP is not None else None
             tot = S4.pool_utility(xy, batch, surface, rec, CH[0], backward=False, resp=RESP, gen=gen, collect=us); break
         except torch.OutOfMemoryError:
             torch.cuda.empty_cache(); CH[0] = max(1, int(CH[0] * 0.8)); print(f"  OOM: sub-batch -> {CH[0]}", flush=True)
@@ -113,7 +117,7 @@ for name, path in LAYS:
 np.savez_compressed(OUT, names=np.array([k for k, _ in LAYS]), th=np.array(TH),
                     **{f"{k}_{f}": v[f] for k, v in res.items() for f in ("a", "nh", "x", "y")},
                     U=np.array([res[k]["U"] for k, _ in LAYS]), rms=np.array([res[k]["rms"] for k, _ in LAYS]))
-print(f"\n### Utility and reconstructability, {N} {'CORSIKA' if C8 else 'scoring'} showers, counts {'Poisson' if POIS else 'expected'}, time noise {TM.NOISE:g}\n")
+print(f"\n### Utility and reconstructability, {N} {'CORSIKA' if C8 else 'scoring'} showers, counts {'Poisson' if POIS else 'expected'}, background {BG:g} ns (gate {GATE}), time noise {TM.NOISE:g}\n")
 print("| Layout | rms radius [m] | Utility | Triggered [%] | " + " | ".join(f"Within {t:g} deg [%]" for t in TH) + " | Median angle of triggered [deg] |")
 print("|---|---|---|---|" + "---|" * len(TH) + "---|")
 for k, _ in LAYS:

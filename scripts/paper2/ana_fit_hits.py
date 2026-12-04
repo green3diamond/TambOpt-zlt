@@ -8,6 +8,10 @@ metrics as score_all.py RECO=v1|v2|v3, without the kernel pass. TAMBOPT_ANA_MODE
 probability; nhit), read by sig_ps_table.py.
 --poisson <seed>: hits from Poisson counts n ~ Poisson(mu) (hit = n >= 1 and a time) instead of mu >= 1; the
 triggered selection is then >= 3 such hits. The dumped times keep the noise of the expected count.
+--bg <window ns> [--gate knn23|none] [--bgseed 11]: cosmic background as Stage 4's NoisyGated (after --poisson): per
+detector N_bg ~ Poisson(2 m^2 x rate x W) muons in one window of W ns centred on the shower's earliest hit (27.7 us
+without hits), time = the earliest of its muons (and of the shower's own hit); N_bg is added to the count; then the
+kNN 2-of-3 gate (a detector is kept iff >= 2 of itself and its 2 nearest neighbours have a hit).
 --tnoise <tnoise_model.npz> --frames <frames.npy> [--tseed 1]: replace the dumped (plane-front) times by first-particle
 times from the raw CORSIKA 8 model of scripts/diagnostics/c8_raw_time_noise.py:
   T = t_plane + S m(r, depth) Q_r(1 - (1 - u)^(1 / n)) + N(0, jitter),  n = the detector's particle count (>= 1),
@@ -24,6 +28,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("out"); ap.add_argument("version", choices=list(AR.RUNS)); ap.add_argument("hits", nargs="+")
 ap.add_argument("--ps", default=""); ap.add_argument("--poisson", type=int, default=None)
 ap.add_argument("--tnoise0", action="store_true")
+ap.add_argument("--bg", type=float, default=0.0); ap.add_argument("--gate", default="knn23"); ap.add_argument("--bgseed", type=int, default=11)
 ap.add_argument("--tnoise", default=""); ap.add_argument("--frames", default=""); ap.add_argument("--tseed", type=int, default=1)
 ap.add_argument("--batch", type=int, default=32)          # score_all.py's CH: L-BFGS shares its line search per batch
 args = ap.parse_args()
@@ -74,6 +79,28 @@ for f in args.hits:
         H["n"] = torch.poisson(H["n"].clamp(min=0).double(), generator=g).to(H["n"].dtype)
         H["hit"] = (H["n"] >= 1) & (H["t"] > 0)
         H["cnt"] = H["hit"].sum(1) >= 3
+    if args.bg > 0:
+        from modules.optimize.background import RATE_PER_M2_NS, AREA_M2, knn_pairs
+        g = torch.Generator().manual_seed(args.bgseed); W = args.bg
+        t = H["t"].double(); hit = H["hit"].clone()
+        big = torch.full_like(t, float("inf"))
+        tf = torch.where(hit, t, big).min(1).values
+        tf = torch.where(torch.isfinite(tf), tf, torch.full_like(tf, 27.7))[:, None]
+        Nb = torch.poisson(torch.full(t.shape, AREA_M2 * RATE_PER_M2_NS * W, dtype=torch.float64), generator=g)
+        u = torch.rand(t.shape, generator=g, dtype=torch.float64)
+        tb = (tf - W / 2000.0 + (W / 1000.0) * (1.0 - u.pow(1.0 / Nb.clamp(min=1.0)))).clamp(min=1e-6)
+        hb = Nb > 0
+        t = torch.where(hb, torch.where(hit, torch.minimum(t, tb), tb), torch.where(hit, t, torch.zeros_like(t)))
+        n = H["n"].double() + Nb; hit = hit | hb
+        nb_tot = int(hb.sum())
+        if args.gate == "knn23":
+            nn = knn_pairs(H["X"][:, 0].double(), H["X"][:, 1].double())
+            h = hit.double(); keep = (h + h[:, nn[:, 0]] + h[:, nn[:, 1]]) >= 2
+            hit = hit & keep; t = torch.where(keep, t, torch.zeros_like(t))
+        H["t"], H["n"], H["hit"] = t.to(H["t"].dtype), n.to(H["n"].dtype), hit
+        H["cnt"] = hit.sum(1) >= 3
+        print(f"[{name}] background {W:g} ns, gate {args.gate}: {nb_tot / N:.2f} detectors with background per shower, "
+              f"{float(hit.sum(1).float().mean()):.1f} hits per shower after the gate", flush=True)
     if TN is not None:
         H["t"], r_ax, lag = raw_times(H)
         hm = H["hit"].numpy()
