@@ -358,23 +358,14 @@ layouts were chosen as best on these showers, which favours them slightly.
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 284 | 2.439 | 36.1 | **2.38** | **8.28** | 15.98 | 24.03 | 29.86 | 33.95 | **0.58** |
-| Centre start, step 200 best | 315 | **2.447** | 38.3 | 2.19 | 8.04 | **16.46** | **26.07** | 31.95 | 36.15 | 0.59 |
-| Grid start, step 200 best | 506 | 2.167 | **39.4** | 2.03 | 6.85 | 15.11 | 24.65 | **32.02** | **37.03** | 0.68 |
-| Uniform grid start, step 200 best | 513 | 2.155 | **39.4** | 1.80 | 6.80 | 15.15 | 24.58 | 31.54 | 36.59 | 0.70 |
-| Uniform grid | 538 | 1.487 | 35.1 | 1.28 | 4.57 | 10.82 | 19.31 | 26.08 | 31.62 | 0.87 |
-| Disk 400 m | 283 | 1.957 | 33.2 | 1.46 | 6.26 | 13.96 | 22.43 | 27.41 | 31.17 | 0.62 |
+| Cluster start, step 200 best | 284 | 2.439 | 36.1 | **2.38** [6.6] | **8.28** [22.9] | 15.98 [44.3] | 24.03 [66.6] | 29.86 [82.7] | 33.95 [94.0] | **0.58** |
+| Centre start, step 200 best | 315 | **2.447** | 38.3 | 2.19 [5.7] | 8.04 [21.0] | **16.46** [43.0] | **26.07** [68.1] | 31.95 [83.5] | 36.15 [94.5] | 0.59 |
+| Grid start, step 200 best | 506 | 2.167 | **39.4** | 2.03 [5.2] | 6.85 [17.4] | 15.11 [38.4] | 24.65 [62.6] | **32.02** [81.3] | **37.03** [94.0] | 0.68 |
+| Uniform grid start, step 200 best | 513 | 2.155 | **39.4** | 1.80 [4.6] | 6.80 [17.3] | 15.15 [38.5] | 24.58 [62.4] | 31.54 [80.1] | 36.59 [92.9] | 0.70 |
+| Uniform grid | 538 | 1.487 | 35.1 | 1.28 [3.6] | 4.57 [13.0] | 10.82 [30.9] | 19.31 [55.1] | 26.08 [74.4] | 31.62 [90.2] | 0.87 |
+| Disk 400 m | 283 | 1.957 | 33.2 | 1.46 [4.4] | 6.26 [18.9] | 13.96 [42.1] | 22.43 [67.6] | 27.41 [82.6] | 31.17 [94.0] | 0.62 |
 
-As share of the triggered showers [%]:
-
-| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
-|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 6.6 | 22.9 | 44.3 | 66.6 | 82.7 | 94.0 |
-| Centre start, step 200 best | 5.7 | 21.0 | 43.0 | 68.1 | 83.5 | 94.5 |
-| Grid start, step 200 best | 5.2 | 17.4 | 38.4 | 62.6 | 81.3 | 94.0 |
-| Uniform grid start, step 200 best | 4.6 | 17.3 | 38.5 | 62.4 | 80.1 | 92.9 |
-| Uniform grid | 3.6 | 13.0 | 30.9 | 55.1 | 74.4 | 90.2 |
-| Disk 400 m | 4.4 | 18.9 | 42.1 | 67.6 | 82.6 | 94.0 |
+Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
 
 **Same on CORSIKA 8 showers** (`SRC=c8`, job 66035405, `tmp_rings/run22/angles_b200_c8.npz`): Hamza's CORSIKA 8 test
 showers (read in place), each placed at the decay vertex of the run's tau with the closest direction; 2,798 of the
@@ -384,23 +375,14 @@ less uncertain, not estimated).
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 284 | **2.023** | 24.9 | **4.07** | **7.01** | **11.40** | 16.15 | 20.55 | 23.84 | **0.57** |
-| Centre start, step 200 best | 315 | 1.908 | 26.3 | 3.25 | 6.50 | 11.37 | **16.65** | 21.37 | 25.05 | 0.64 |
-| Grid start, step 200 best | 506 | 1.670 | 27.8 | 3.40 | 5.58 | 9.61 | 16.19 | **22.37** | 26.13 | 0.78 |
-| Uniform grid start, step 200 best | 513 | 1.666 | **28.0** | 3.40 | 5.50 | 9.47 | 15.65 | 21.77 | **26.23** | 0.82 |
-| Uniform grid | 538 | 1.685 | 26.3 | 3.11 | 5.50 | 9.76 | 14.72 | 19.26 | 24.05 | 0.82 |
-| Disk 400 m | 283 | 1.792 | 24.4 | 3.54 | 5.93 | 10.01 | 14.83 | 20.05 | 23.27 | 0.72 |
+| Cluster start, step 200 best | 284 | **2.023** | 24.9 | **4.07** [16.4] | **7.01** [28.1] | **11.40** [45.8] | 16.15 [64.8] | 20.55 [82.5] | 23.84 [95.7] | **0.57** |
+| Centre start, step 200 best | 315 | 1.908 | 26.3 | 3.25 [12.4] | 6.50 [24.7] | 11.37 [43.2] | **16.65** [63.3] | 21.37 [81.2] | 25.05 [95.2] | 0.64 |
+| Grid start, step 200 best | 506 | 1.670 | 27.8 | 3.40 [12.2] | 5.58 [20.1] | 9.61 [34.6] | 16.19 [58.2] | **22.37** [80.5] | 26.13 [94.0] | 0.78 |
+| Uniform grid start, step 200 best | 513 | 1.666 | **28.0** | 3.40 [12.1] | 5.50 [19.6] | 9.47 [33.8] | 15.65 [55.9] | 21.77 [77.7] | **26.23** [93.6] | 0.82 |
+| Uniform grid | 538 | 1.685 | 26.3 | 3.11 [11.8] | 5.50 [20.9] | 9.76 [37.0] | 14.72 [55.9] | 19.26 [73.1] | 24.05 [91.3] | 0.82 |
+| Disk 400 m | 283 | 1.792 | 24.4 | 3.54 [14.5] | 5.93 [24.3] | 10.01 [40.9] | 14.83 [60.7] | 20.05 [82.0] | 23.27 [95.2] | 0.72 |
 
-As share of the triggered showers [%]:
-
-| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
-|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 16.4 | 28.1 | 45.8 | 64.8 | 82.5 | 95.7 |
-| Centre start, step 200 best | 12.4 | 24.7 | 43.2 | 63.3 | 81.2 | 95.2 |
-| Grid start, step 200 best | 12.2 | 20.1 | 34.6 | 58.2 | 80.5 | 94.0 |
-| Uniform grid start, step 200 best | 12.1 | 19.6 | 33.8 | 55.9 | 77.7 | 93.6 |
-| Uniform grid | 11.8 | 20.9 | 37.0 | 55.9 | 73.1 | 91.3 |
-| Disk 400 m | 14.5 | 24.3 | 40.9 | 60.7 | 82.0 | 95.2 |
+Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
 
 - Symbolic showers: the two compact layouts lead (2.44-2.45, 25 % over the disk, 64 % over the uniform grid);
   the spread layouts reach 2.16.
@@ -416,49 +398,31 @@ As share of the triggered showers [%]:
 `tmp_rings/run22/anac8/tables.md`). Hits = expected count >= 1 and a time; a shower without a fit counts as 180 deg;
 utility = run 22's (step trigger on the dumped expected counts, reward centred on 0.25 deg).
 
-LlhamaFit v1 (`ana_fit_hits.py v1`, `TAMBOPT_ANA_MODEL=llhama`):
+<span style="color:red">**LlhamaFit v1 (`ana_fit_hits.py v1`, `TAMBOPT_ANA_MODEL=llhama`):**</span>
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 284 | 1.180 | 24.9 | 1.00 | 3.65 | 8.54 | 14.55 | 18.58 | 22.02 | 0.80 |
-| Centre start, step 200 best | 315 | 1.126 | 26.3 | 0.86 | 3.43 | 8.33 | 14.72 | 19.69 | 22.94 | 0.82 |
-| Grid start, step 200 best | 506 | 0.766 | 27.8 | 0.46 | 2.14 | 5.90 | 11.51 | 16.87 | 22.37 | 1.34 |
-| Uniform grid start, step 200 best | 513 | 0.764 | 28.0 | 0.50 | 2.36 | 5.90 | 11.94 | 17.33 | 21.84 | 1.25 |
-| Uniform grid | 538 | 0.761 | 26.3 | 0.32 | 2.43 | 5.79 | 11.47 | 15.65 | 19.91 | 1.31 |
-| Disk 400 m | 283 | 1.168 | 24.4 | 1.22 | 3.61 | 8.15 | 13.87 | 18.23 | 21.94 | 0.82 |
+| Cluster start, step 200 best | 284 | 1.180 | 24.9 | 1.00 [4.0] | 3.65 [14.6] | 8.54 [34.3] | 14.55 [58.4] | 18.58 [74.6] | 22.02 [88.4] | 0.80 |
+| Centre start, step 200 best | 315 | 1.126 | 26.3 | 0.86 [3.3] | 3.43 [13.0] | 8.33 [31.7] | 14.72 [56.0] | 19.69 [74.9] | 22.94 [87.2] | 0.82 |
+| Grid start, step 200 best | 506 | 0.766 | 27.8 | 0.46 [1.7] | 2.14 [7.7] | 5.90 [21.2] | 11.51 [41.4] | 16.87 [60.7] | 22.37 [80.5] | 1.34 |
+| Uniform grid start, step 200 best | 513 | 0.764 | 28.0 | 0.50 [1.8] | 2.36 [8.4] | 5.90 [21.0] | 11.94 [42.6] | 17.33 [61.9] | 21.84 [77.9] | 1.25 |
+| Uniform grid | 538 | 0.761 | 26.3 | 0.32 [1.2] | 2.43 [9.2] | 5.79 [22.0] | 11.47 [43.6] | 15.65 [59.4] | 19.91 [75.6] | 1.31 |
+| Disk 400 m | 283 | 1.168 | 24.4 | 1.22 [5.0] | 3.61 [14.8] | 8.15 [33.3] | 13.87 [56.7] | 18.23 [74.6] | 21.94 [89.8] | 0.82 |
 
-As share of the triggered showers [%]:
-
-| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
-|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 4.0 | 14.6 | 34.3 | 58.4 | 74.6 | 88.4 |
-| Centre start, step 200 best | 3.3 | 13.0 | 31.7 | 56.0 | 74.9 | 87.2 |
-| Grid start, step 200 best | 1.7 | 7.7 | 21.2 | 41.4 | 60.7 | 80.5 |
-| Uniform grid start, step 200 best | 1.8 | 8.4 | 21.0 | 42.6 | 61.9 | 77.9 |
-| Uniform grid | 1.2 | 9.2 | 22.0 | 43.6 | 59.4 | 75.6 |
-| Disk 400 m | 5.0 | 14.8 | 33.3 | 56.7 | 74.6 | 89.8 |
+Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
 
 Plane fit through the hits alone (`score_variant_hits.py --plane`, no network; the seed of reconstruction B):
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 284 | 1.667 | 24.9 | 4.04 | 5.58 | 8.93 | 14.37 | 19.05 | 22.34 | 0.78 |
-| Centre start, step 200 best | 315 | 1.655 | 26.3 | 3.29 | 5.47 | 9.58 | 14.94 | 20.16 | 23.37 | 0.80 |
-| Grid start, step 200 best | 506 | 1.594 | 27.8 | 3.50 | 5.61 | 8.68 | 14.19 | 20.05 | 23.98 | 0.97 |
-| Uniform grid start, step 200 best | 513 | 1.493 | 28.0 | 3.22 | 5.00 | 8.04 | 13.87 | 19.87 | 24.20 | 1.02 |
-| Uniform grid | 538 | 1.402 | 26.3 | 2.86 | 4.90 | 7.97 | 13.26 | 17.19 | 21.66 | 0.99 |
-| Disk 400 m | 283 | 1.571 | 24.4 | 3.65 | 5.33 | 8.43 | 13.15 | 18.26 | 21.73 | 0.89 |
+| Cluster start, step 200 best | 284 | 1.667 | 24.9 | 4.04 [16.2] | 5.58 [22.4] | 8.93 [35.9] | 14.37 [57.7] | 19.05 [76.5] | 22.34 [89.7] | 0.78 |
+| Centre start, step 200 best | 315 | 1.655 | 26.3 | 3.29 [12.5] | 5.47 [20.8] | 9.58 [36.4] | 14.94 [56.8] | 20.16 [76.6] | 23.37 [88.9] | 0.80 |
+| Grid start, step 200 best | 506 | 1.594 | 27.8 | 3.50 [12.6] | 5.61 [20.2] | 8.68 [31.2] | 14.19 [51.0] | 20.05 [72.1] | 23.98 [86.2] | 0.97 |
+| Uniform grid start, step 200 best | 513 | 1.493 | 28.0 | 3.22 [11.5] | 5.00 [17.9] | 8.04 [28.7] | 13.87 [49.5] | 19.87 [70.9] | 24.20 [86.4] | 1.02 |
+| Uniform grid | 538 | 1.402 | 26.3 | 2.86 [10.9] | 4.90 [18.6] | 7.97 [30.3] | 13.26 [50.3] | 17.19 [65.3] | 21.66 [82.2] | 0.99 |
+| Disk 400 m | 283 | 1.571 | 24.4 | 3.65 [14.9] | 5.33 [21.8] | 8.43 [34.5] | 13.15 [53.8] | 18.26 [74.7] | 21.73 [88.9] | 0.89 |
 
-As share of the triggered showers [%]:
-
-| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
-|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 16.2 | 22.4 | 35.9 | 57.7 | 76.5 | 89.7 |
-| Centre start, step 200 best | 12.5 | 20.8 | 36.4 | 56.8 | 76.6 | 88.9 |
-| Grid start, step 200 best | 12.6 | 20.2 | 31.2 | 51.0 | 72.1 | 86.2 |
-| Uniform grid start, step 200 best | 11.5 | 17.9 | 28.7 | 49.5 | 70.9 | 86.4 |
-| Uniform grid | 10.9 | 18.6 | 30.3 | 50.3 | 65.3 | 82.2 |
-| Disk 400 m | 14.9 | 21.8 | 34.5 | 53.8 | 74.7 | 88.9 |
+Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
 
 Check: reconstruction B on the same dumps reproduces the CORSIKA table above to the digit in every angle column; its
 utility is 0.01-0.02 lower (1.663-2.009), from the trigger term computed on the stored counts.
@@ -485,89 +449,53 @@ Symbolic scoring showers, reconstruction B (job 66046451, `tmp_rings/run22/angle
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 284 | 1.915 | 59.0 | 2.29 | 6.94 | 14.37 | 24.50 | 34.10 | 45.21 | 1.44 |
-| Centre start, step 200 best | 315 | 1.955 | 61.6 | 1.91 | 7.03 | 15.61 | 26.87 | 37.42 | 48.81 | 1.30 |
-| Grid start, step 200 best | 506 | 1.760 | 64.1 | 1.92 | 6.34 | 14.19 | 25.70 | 37.61 | 49.83 | 1.44 |
-| Uniform grid start, step 200 best | 513 | 1.761 | 64.3 | 1.82 | 6.04 | 14.36 | 25.34 | 36.95 | 49.78 | 1.51 |
-| Uniform grid | 538 | 1.084 | 63.1 | 0.96 | 3.68 | 9.54 | 19.55 | 31.37 | 46.02 | 2.03 |
-| Disk 400 m | 283 | 1.589 | 56.3 | 1.58 | 5.77 | 12.77 | 22.75 | 32.19 | 42.91 | 1.49 |
+| Cluster start, step 200 best | 284 | 1.915 | 59.0 | 2.29 [3.9] | 6.94 [11.8] | 14.37 [24.4] | 24.50 [41.5] | 34.10 [57.8] | 45.21 [76.6] | 1.44 |
+| Centre start, step 200 best | 315 | 1.955 | 61.6 | 1.91 [3.1] | 7.03 [11.4] | 15.61 [25.3] | 26.87 [43.6] | 37.42 [60.7] | 48.81 [79.2] | 1.30 |
+| Grid start, step 200 best | 506 | 1.760 | 64.1 | 1.92 [3.0] | 6.34 [9.9] | 14.19 [22.1] | 25.70 [40.1] | 37.61 [58.7] | 49.83 [77.8] | 1.44 |
+| Uniform grid start, step 200 best | 513 | 1.761 | 64.3 | 1.82 [2.8] | 6.04 [9.4] | 14.36 [22.3] | 25.34 [39.4] | 36.95 [57.4] | 49.78 [77.4] | 1.51 |
+| Uniform grid | 538 | 1.084 | 63.1 | 0.96 [1.5] | 3.68 [5.8] | 9.54 [15.1] | 19.55 [31.0] | 31.37 [49.7] | 46.02 [72.9] | 2.03 |
+| Disk 400 m | 283 | 1.589 | 56.3 | 1.58 [2.8] | 5.77 [10.2] | 12.77 [22.7] | 22.75 [40.4] | 32.19 [57.2] | 42.91 [76.2] | 1.49 |
 
-As share of the triggered showers [%]:
-
-| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
-|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 3.9 | 11.8 | 24.4 | 41.5 | 57.8 | 76.6 |
-| Centre start, step 200 best | 3.1 | 11.4 | 25.3 | 43.6 | 60.7 | 79.2 |
-| Grid start, step 200 best | 3.0 | 9.9 | 22.1 | 40.1 | 58.7 | 77.8 |
-| Uniform grid start, step 200 best | 2.8 | 9.4 | 22.3 | 39.4 | 57.4 | 77.4 |
-| Uniform grid | 1.5 | 5.8 | 15.1 | 31.0 | 49.7 | 72.9 |
-| Disk 400 m | 2.8 | 10.2 | 22.7 | 40.4 | 57.2 | 76.2 |
+Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
 
 CORSIKA 8 showers, reconstruction B (job 66046453, `tmp_rings/run22/angles_b200_c8_poisson.npz`):
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 284 | 1.663 | 69.4 | 3.93 | 6.15 | 9.76 | 15.55 | 23.62 | 37.31 | 4.37 |
-| Centre start, step 200 best | 315 | 1.674 | 70.5 | 3.36 | 6.15 | 10.26 | 16.62 | 24.98 | 39.10 | 4.04 |
-| Grid start, step 200 best | 506 | 1.461 | 72.1 | 3.36 | 5.04 | 8.65 | 14.44 | 24.09 | 40.14 | 4.17 |
-| Uniform grid start, step 200 best | 513 | 1.472 | 72.3 | 3.75 | 5.54 | 8.54 | 15.62 | 24.02 | 40.35 | 4.07 |
-| Uniform grid | 538 | 1.409 | 73.4 | 2.86 | 5.22 | 8.65 | 14.65 | 22.94 | 40.67 | 4.10 |
-| Disk 400 m | 283 | 1.475 | 67.5 | 3.47 | 5.25 | 9.22 | 14.44 | 22.19 | 35.20 | 4.59 |
+| Cluster start, step 200 best | 284 | 1.663 | 69.4 | 3.93 [5.7] | 6.15 [8.9] | 9.76 [14.1] | 15.55 [22.4] | 23.62 [34.0] | 37.31 [53.8] | 4.37 |
+| Centre start, step 200 best | 315 | 1.674 | 70.5 | 3.36 [4.8] | 6.15 [8.7] | 10.26 [14.6] | 16.62 [23.6] | 24.98 [35.4] | 39.10 [55.5] | 4.04 |
+| Grid start, step 200 best | 506 | 1.461 | 72.1 | 3.36 [4.7] | 5.04 [7.0] | 8.65 [12.0] | 14.44 [20.0] | 24.09 [33.4] | 40.14 [55.7] | 4.17 |
+| Uniform grid start, step 200 best | 513 | 1.472 | 72.3 | 3.75 [5.2] | 5.54 [7.7] | 8.54 [11.8] | 15.62 [21.6] | 24.02 [33.2] | 40.35 [55.8] | 4.07 |
+| Uniform grid | 538 | 1.409 | 73.4 | 2.86 [3.9] | 5.22 [7.1] | 8.65 [11.8] | 14.65 [20.0] | 22.94 [31.3] | 40.67 [55.4] | 4.10 |
+| Disk 400 m | 283 | 1.475 | 67.5 | 3.47 [5.1] | 5.25 [7.8] | 9.22 [13.7] | 14.44 [21.4] | 22.19 [32.9] | 35.20 [52.1] | 4.59 |
 
-As share of the triggered showers [%]:
+Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
 
-| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
-|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 5.7 | 8.9 | 14.1 | 22.4 | 34.0 | 53.8 |
-| Centre start, step 200 best | 4.8 | 8.7 | 14.6 | 23.6 | 35.4 | 55.5 |
-| Grid start, step 200 best | 4.7 | 7.0 | 12.0 | 20.0 | 33.4 | 55.7 |
-| Uniform grid start, step 200 best | 5.2 | 7.7 | 11.8 | 21.6 | 33.2 | 55.8 |
-| Uniform grid | 3.9 | 7.1 | 11.8 | 20.0 | 31.3 | 55.4 |
-| Disk 400 m | 5.1 | 7.8 | 13.7 | 21.4 | 32.9 | 52.1 |
-
-CORSIKA 8 showers, LlhamaFit v1 with Poisson hits (job 66046456, `tmp_rings/run22/anac8p/`):
+<span style="color:red">**CORSIKA 8 showers, LlhamaFit v1 with Poisson hits (job 66046456, `tmp_rings/run22/anac8p/`):**</span>
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 284 | 0.383 | 69.4 | 0.36 | 1.25 | 3.04 | 7.54 | 15.58 | 31.24 | 6.04 |
-| Centre start, step 200 best | 315 | 0.315 | 70.7 | 0.21 | 0.89 | 2.72 | 7.54 | 16.19 | 33.17 | 5.52 |
-| Grid start, step 200 best | 506 | 0.258 | 72.3 | 0.21 | 0.75 | 2.64 | 7.15 | 15.55 | 33.63 | 5.53 |
-| Uniform grid start, step 200 best | 513 | 0.278 | 73.5 | 0.11 | 0.89 | 2.29 | 6.65 | 15.26 | 34.95 | 5.47 |
-| Uniform grid | 538 | 0.228 | 72.9 | 0.11 | 0.71 | 2.64 | 7.58 | 16.55 | 35.63 | 5.17 |
-| Disk 400 m | 283 | 0.310 | 68.3 | 0.11 | 1.04 | 2.93 | 6.93 | 14.47 | 30.84 | 5.89 |
+| Cluster start, step 200 best | 284 | 0.383 | 69.4 | 0.36 [0.5] | 1.25 [1.8] | 3.04 [4.4] | 7.54 [10.9] | 15.58 [22.5] | 31.24 [45.0] | 6.04 |
+| Centre start, step 200 best | 315 | 0.315 | 70.7 | 0.21 [0.3] | 0.89 [1.3] | 2.72 [3.8] | 7.54 [10.7] | 16.19 [22.9] | 33.17 [46.9] | 5.52 |
+| Grid start, step 200 best | 506 | 0.258 | 72.3 | 0.21 [0.3] | 0.75 [1.0] | 2.64 [3.7] | 7.15 [9.9] | 15.55 [21.5] | 33.63 [46.5] | 5.53 |
+| Uniform grid start, step 200 best | 513 | 0.278 | 73.5 | 0.11 [0.1] | 0.89 [1.2] | 2.29 [3.1] | 6.65 [9.0] | 15.26 [20.8] | 34.95 [47.6] | 5.47 |
+| Uniform grid | 538 | 0.228 | 72.9 | 0.11 [0.1] | 0.71 [1.0] | 2.64 [3.6] | 7.58 [10.4] | 16.55 [22.7] | 35.63 [48.9] | 5.17 |
+| Disk 400 m | 283 | 0.310 | 68.3 | 0.11 [0.2] | 1.04 [1.5] | 2.93 [4.3] | 6.93 [10.1] | 14.47 [21.2] | 30.84 [45.1] | 5.89 |
 
-As share of the triggered showers [%]:
-
-| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
-|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 0.5 | 1.8 | 4.4 | 10.9 | 22.5 | 45.0 |
-| Centre start, step 200 best | 0.3 | 1.3 | 3.8 | 10.7 | 22.9 | 46.9 |
-| Grid start, step 200 best | 0.3 | 1.0 | 3.7 | 9.9 | 21.5 | 46.5 |
-| Uniform grid start, step 200 best | 0.1 | 1.2 | 3.1 | 9.0 | 20.8 | 47.6 |
-| Uniform grid | 0.1 | 1.0 | 3.6 | 10.4 | 22.7 | 48.9 |
-| Disk 400 m | 0.2 | 1.5 | 4.3 | 10.1 | 21.2 | 45.1 |
+Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
 
 CORSIKA 8 showers, plane fit through the Poisson hits:
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 284 | 0.665 | 69.4 | 2.00 | 2.57 | 3.82 | 5.68 | 9.83 | 22.62 | 9.17 |
-| Centre start, step 200 best | 315 | 0.623 | 70.7 | 1.72 | 2.29 | 3.36 | 5.36 | 9.94 | 22.09 | 8.85 |
-| Grid start, step 200 best | 506 | 0.548 | 72.3 | 1.82 | 2.29 | 3.11 | 5.08 | 9.22 | 20.98 | 9.70 |
-| Uniform grid start, step 200 best | 513 | 0.585 | 73.5 | 1.93 | 2.43 | 3.50 | 4.97 | 9.76 | 21.87 | 9.44 |
-| Uniform grid | 538 | 0.508 | 72.9 | 1.39 | 2.11 | 3.18 | 6.04 | 11.22 | 23.23 | 9.37 |
-| Disk 400 m | 283 | 0.608 | 68.3 | 1.93 | 2.57 | 3.47 | 5.61 | 9.79 | 21.09 | 8.97 |
+| Cluster start, step 200 best | 284 | 0.665 | 69.4 | 2.00 [2.9] | 2.57 [3.7] | 3.82 [5.5] | 5.68 [8.2] | 9.83 [14.2] | 22.62 [32.6] | 9.17 |
+| Centre start, step 200 best | 315 | 0.623 | 70.7 | 1.72 [2.4] | 2.29 [3.2] | 3.36 [4.7] | 5.36 [7.6] | 9.94 [14.0] | 22.09 [31.2] | 8.85 |
+| Grid start, step 200 best | 506 | 0.548 | 72.3 | 1.82 [2.5] | 2.29 [3.2] | 3.11 [4.3] | 5.08 [7.0] | 9.22 [12.7] | 20.98 [29.0] | 9.70 |
+| Uniform grid start, step 200 best | 513 | 0.585 | 73.5 | 1.93 [2.6] | 2.43 [3.3] | 3.50 [4.8] | 4.97 [6.8] | 9.76 [13.3] | 21.87 [29.8] | 9.44 |
+| Uniform grid | 538 | 0.508 | 72.9 | 1.39 [1.9] | 2.11 [2.9] | 3.18 [4.4] | 6.04 [8.3] | 11.22 [15.4] | 23.23 [31.9] | 9.37 |
+| Disk 400 m | 283 | 0.608 | 68.3 | 1.93 [2.8] | 2.57 [3.8] | 3.47 [5.1] | 5.61 [8.2] | 9.79 [14.3] | 21.09 [30.9] | 8.97 |
 
-As share of the triggered showers [%]:
-
-| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
-|---|---|---|---|---|---|---|
-| Cluster start, step 200 best | 2.9 | 3.7 | 5.5 | 8.2 | 14.2 | 32.6 |
-| Centre start, step 200 best | 2.4 | 3.2 | 4.7 | 7.6 | 14.0 | 31.2 |
-| Grid start, step 200 best | 2.5 | 3.2 | 4.3 | 7.0 | 12.7 | 29.0 |
-| Uniform grid start, step 200 best | 2.6 | 3.3 | 4.8 | 6.8 | 13.3 | 29.8 |
-| Uniform grid | 1.9 | 2.9 | 4.4 | 8.3 | 15.4 | 31.9 |
-| Disk 400 m | 2.8 | 3.8 | 5.1 | 8.2 | 14.3 | 30.9 |
+Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
 
 - Poisson counting roughly doubles the trigger share (CORSIKA: 24-28 % to 68-73 %; symbolic: 33-39 % to 56-64 %):
   detectors below an expected count of 1 now fire with probability 1 - exp(-mu), and many weak, far-off detectors
