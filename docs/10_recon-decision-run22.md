@@ -476,7 +476,8 @@ Within θ: % of all showers [% of triggered].
   1.31-1.59 against 1.19 and 0.73; 10 µs: 0.84-0.95 against 0.68 and 0.44); the cluster start stays first.
 - The gate removes isolated hits, so the trigger share falls below the Poisson-only value (symbolic 56-64 % ->
   40-46 % at 1 µs); at 10 µs background hits ruin the timing (median error of the triggered 7-10°).
-- LlhamaFit v1: all layouts within the error at both windows (1 µs 0.23-0.37, 10 µs 0.08-0.16).
+- LlhamaFit v1 (utility error about ±0.06): at 1 µs the compact layouts lead (0.30-0.37 against 0.23 disk, 0.25
+  uniform grid, 0.24-0.27 spread); at 10 µs all layouts are within the error (0.08-0.16).
 - L-BFGS against step 200: within ±0.06 everywhere.
 
 ## Soft edge on the fixed layouts
