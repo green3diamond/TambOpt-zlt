@@ -63,13 +63,13 @@ def draw(fig_name):
         ax_u, ax_p = s.subplots(1, 2, gridspec_kw=dict(width_ratios=[1.3, 7]))
         bars = []                                                         # (value row, colour, hatched)
         for name, lab, col, lb in LAY:
-            bars.append((rows[name], col, False))
+            bars.append((rows[name], col, False, lb is None))       # lb None = a fixed layout
             if lb and lb in rows:
-                bars.append((rows[lb], col, True))
+                bars.append((rows[lb], col, True, False))
         nb = len(bars); w = 0.84 / nb; off = (np.arange(nb) - (nb - 1) / 2) * w
-        for (v, col, h), o in zip(bars, off):
+        for (v, col, h, fixed), o in zip(bars, off):
             kw = dict(facecolor="white", edgecolor=col, hatch="////", linestyle="--", linewidth=1.0) if h else \
-                dict(facecolor=col, edgecolor="white", linewidth=0.6)
+                dict(facecolor=col, edgecolor="black" if fixed else "white", linewidth=1.0 if fixed else 0.6)
             ax_u.bar(o, v[0], w, **kw)
             x = np.arange(len(QTY)) + o; p = np.array(v[1:]) / 100.0
             err = 100 * np.sqrt(p * (1 - p) / N)
@@ -84,7 +84,7 @@ def draw(fig_name):
         s.suptitle(f"{title}  ({N:,} showers)", fontsize=12, x=0.02, ha="left", color="#191919")
     for s in sub[len(idx):]:
         s.set_visible(False)
-    hand = [Patch(facecolor=c, edgecolor="white", label=l) for _, l, c, _ in LAY] + \
+    hand = [Patch(facecolor=c, edgecolor="white" if lb else "black", label=l) for _, l, c, lb in LAY] + \
         [Patch(facecolor="white", edgecolor="#666666", hatch="////", linestyle="--", label="same run after L-BFGS (where scored)")]
     fig.legend(handles=hand, loc="upper center", ncol=7, frameon=False, fontsize=10, bbox_to_anchor=(0.5, 1.045))
     fig.suptitle("Run 22 layouts, " + ("noiseless (expected counts, hit = expected count ≥ 1)" if fig_name == "noiseless" else
