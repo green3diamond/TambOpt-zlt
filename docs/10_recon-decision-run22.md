@@ -1,8 +1,7 @@
 # Reconstruction decision and run 22 (2 Dec)
 
-Decision: continue with reconstruction **B**. Next: optimize the layout with B on symbolic showers (run 22). Details
-of all tests are in `docs/09_recon-variant-tests.md`. Branch `run22-recon-b`; files in `tmp_rings/symscore/sig/RV`,
-`RVS` and `tmp_rings/run22` on lab storage.
+Decision: reconstruction **B**; run 22 optimizes the layout with it on symbolic showers. Tests of the reconstructions:
+`docs/09_recon-variant-tests.md`. Branch `run22`; files in `tmp_rings/symscore/sig/RV`, `RVS` and `tmp_rings/run22`.
 
 ## Reconstruction B
 
@@ -79,9 +78,6 @@ The 15 fixed layouts, share of all showers within 0.5° [%] (nearest-point input
 | Utility | (at least 3 detectors with 1 or more expected particles) × angle reward centred on 0.25° (width 0.1°, no tail); first choice was the Poisson trigger probability × reward at 1°, replaced, see "Utility" below |
 | Optimizer | Adam, lr 10, 5,120 showers per step, per-shower gradient clipping at the 75th percentile of the active showers, plateau schedule and 10,240 scoring showers as run 21, 400 steps for now |
 
-Known risk: with this kernel a detector's energy is a step function of its position, so the trigger term may give
-little gradient. A gradient check runs before the long runs.
-
 ## Gradient check
 
 `scripts/paper2/grad_check_variant.py`: gradient of the utility with respect to the 200 detector coordinates, on two
@@ -117,8 +113,6 @@ term alone. Reference: run 21's setup (smooth kernel, old DeepSets) with the sam
 - **Centre start does not pass**: the two batches agree on the sign of a coordinate in 50 % of cases.
 - The reference's own cosine between batches is 0.06 to 0.12, so a threshold of 0.2 is stricter than what runs 20 and
   21 worked with.
-
-No long run was started.
 
 ## Remedies for the angle-term gradient
 
@@ -170,26 +164,17 @@ per sub-batch of 8 showers; cut: no gradient through the seed for showers matchi
   cosine is 0.65, at the 99th 0.23. The run's setting (75 % of the active showers) is about the 97th percentile of
   all showers there, so between the two.
 
-**Decision (user, 2 Dec): optimize with per-shower clipping.** Implemented in `scripts/04_optimize_lbfgs_kernel.py`
-(`--clip-shower-pct`, `pool_utility_clipped`): one pass without gradients for the per-shower utilities, then one
-backward pass per active shower (utility above 1e-6), each shower's gradient clipped to a percentile of the active
-showers' norms. The percentile is taken over the active showers so that it also works where few showers trigger: 75 %
-of the active showers corresponds to the 90th percentile of all showers on the grid (38.5 % active). A two-step smoke
-run (256 showers) clipped 9 % of the showers and ran at 8-9 s per step, about 3 minutes per step at 5,120 showers.
-
-## Run 22 as submitted
-
-`slurm/run22_submit.sh opt 400` (2 Dec, 16:15): grid and centre start, 400 steps, gpu_requeue, chains of 3 jobs of
-10 h (jobs 65647382-65647391), settings of the table in "Run 22: optimization with B" plus `--clip-shower-pct 75`,
-plateau schedule and 10,240 scoring showers as run 21, checkpoint every 10 steps. Output folders
-`21_malata_symbolic/test_v6_run_04_optimize_lbfgs_kernel_run22_reconB_hit3_th0p25_nearsoft5_clip75_lr10_{grid,center}_b5120`.
-In the smoke run (256 showers, lr 10) the scoring-set utility fell from 2.20 to 1.46 in two steps; with 256 showers
-this is not conclusive, the first scoring points of the real runs (every 25 steps) will show.
+**Decision (user, 2 Dec): optimize with per-shower clipping** (`--clip-shower-pct`, `pool_utility_clipped` in
+`scripts/04_optimize_lbfgs_kernel.py`): one pass without gradients for the per-shower utilities, then one backward
+pass per active shower (utility above 1e-6), each shower's gradient clipped to a percentile of the active showers'
+norms (75 % of the active = the 90th percentile of all showers on the grid, 38.5 % active).
 
 ## Run 22 result: stopped at step 275 (3 Dec)
 
-Both runs were stopped by the user at step 275 of 400 (about 80 s per step; each preempted once and resumed from its
-checkpoint; no non-finite gradients; about 9 % of showers clipped per step). Utility on the 10,240 scoring showers:
+`slurm/run22_submit.sh opt 400` (2 Dec): grid and centre start, settings above plus `--clip-shower-pct 75`; outputs
+`21_malata_symbolic/test_v6_run_04_optimize_lbfgs_kernel_run22_reconB_hit3_th0p25_nearsoft5_clip75_lr10_{grid,center}_b5120`.
+Stopped by the user at step 275 of 400 (about 80 s per step, about 9 % of showers clipped per step). Utility on the
+10,240 scoring showers:
 
 | Step | Grid start | Centre start |
 |---|---|---|
@@ -212,8 +197,7 @@ checkpoint; no non-finite gradients; about 9 % of showers clipped per step). Uti
   the mountain and a fall to 1.80. Step size halved at steps 150 and 250.
 - While the centre run spread, the trigger share rose (33 % at step 51, 36 % at step 200) and the share of triggered
   showers within 0.25 deg fell (21 % to 16.5 %; from the batch values of the log).
-- The best layouts are in `opt_state.pt` (`best_x`, `best_y`) of the two output folders; the step-50 cluster also as
-  `tmp_rings/run22/center_best50.pt`. Layout plot: `tmp_rings/run22/layouts_now.png` (`scripts/paper2/plot_run22_layouts.py`).
+- Step-50 cluster: `tmp_rings/run22/center_best50.pt`; layout plot `tmp_rings/run22/layouts_now.png`.
 
 ### Why the optimizer leaves the compact cluster
 
@@ -342,11 +326,6 @@ Utility on the 10,240 scoring showers:
   to 277 m lost 0.17 in the scan).
 - Not separated: which part of the gain comes from the boundary term and which from the revert; there is no run
   with only one of the two. One run per start, and neighbouring scoring points scatter by about 0.05 to 0.1.
-- Statistics of the layouts: `tmp_rings/run22/b_final_stats.py`; plot of the cluster start against its step-10
-  layout: `tmp_rings/run22/b_best_vs_start.png` (`plot_b_best.py`).
-
-The angle tables of the step-100 layouts (symbolic and CORSIKA 8) were replaced by those of the step-200 layouts
-below; they are in git history (commit 0213020).
 
 ### Continuation to 200 steps (3-4 Dec)
 
@@ -366,8 +345,7 @@ Utility on the 10,240 scoring showers:
 First, best and last layout of each run (`scripts/paper2/plot_run22_limiter_layouts.py`, best layouts saved as
 `tmp_rings/run22/b200_<start>.pt`); grey: the region the optimizer allows (within 91 m of a mesh triangle centre).
 
-- No run fell back below its best by more than the tolerance at the end; the centre run, which in run 22 fell from
-  2.05 to 1.80, rose to 2.45.
+- The centre run, which in run 22 fell from 2.05 to 1.80, rose to 2.45.
 - Two end states: the compact starts (cluster, centre) reach about 2.44, the spread starts (grid, uniform grid) about
   2.16, with detectors in loose groups over the whole slope.
 - The centre run kept growing in size: rms radius 255 m at step 100, 315 m at step 200, while its utility rose.
@@ -497,13 +475,11 @@ utility is 0.01-0.02 lower (1.663-2.009), from the trigger term computed on the 
 
 ### The same layouts with Poisson counts (4 Dec)
 
-All tables above, and the optimization itself, are noise-free: a hit is an expected count >= 1 with a time (a fixed
-threshold on the expectation, not a draw and not the probability 1 - exp(-mu)), and the utility's trigger is the
-smoothed version of that threshold. Here the counts are drawn from Poisson (`score_layouts_angles.py COUNTING=poisson`,
-Stage 4's counting: E and T zeroed where no particle arrived, hit = a counted particle with a time; for the analytical
-fits `ana_fit_hits.py --poisson 7` / `score_variant_hits.py --plane --poisson 7` on the noise-free dumps, same draws for
-both fits). Times stay at their expected values (no time noise), no background. The utility's trigger term stays on the
-expected counts (as in Stage 4), so the utility moves less than the hit columns; draws are fixed per layout (seed 0 / 7).
+Everything above, including the optimization, is noise-free: a hit is an expected count >= 1 with a time, and the
+utility's trigger is the smoothed version of that threshold. Here the counts are Poisson-drawn (hit = a counted
+particle with a time; `score_layouts_angles.py COUNTING=poisson`, `ana_fit_hits.py --poisson 7`,
+`score_variant_hits.py --plane --poisson 7`). No time noise, no background; the utility's trigger term stays on the
+expected counts, as in Stage 4.
 
 Symbolic scoring showers, reconstruction B (job 66046451, `tmp_rings/run22/angles_b200_poisson.npz`):
 
@@ -604,10 +580,9 @@ As share of the triggered showers [%]:
 - The centre start is level with or slightly ahead of the cluster start under Poisson counts (symbolic 1.96 against
   1.92, CORSIKA 1.67 against 1.66), the reverse of the noise-free order.
 - Analytical fits break down with Poisson hits: LlhamaFit v1 0.23-0.38, the plane fit 0.51-0.67 (noise-free:
-  0.76-1.18 and 1.40-1.67). Both use every counted hit with equal weight, so the extra single-particle hits far
-  from the axis dominate. The order is unchanged (compact >= disk > spread and uniform grid), but the margins are
-  within the error. A hit selection (e.g. >= 2 particles) or count weighting would be needed before these numbers
-  say anything about the layouts.
+  0.76-1.18 and 1.40-1.67). Both weight every counted hit equally, so the extra single-particle hits far from the
+  axis dominate; the layout order is unchanged but within the error. They need a hit selection (e.g. >= 2 particles)
+  or count weighting to rank layouts.
 
 ## Soft edge on the fixed layouts
 
