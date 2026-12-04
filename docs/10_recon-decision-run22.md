@@ -327,6 +327,10 @@ Check: B on the same dumps reproduces the table above.
 - Compact layouts lead with both fits; under LlhamaFit v1 the cluster is level with the disk (1.18 against 1.17).
 - B beats both fits on every layout.
 
+![Noiseless results, all tests](figures/run22_composite_noiseless.png)
+
+All noiseless angle tables above in one figure (`scripts/paper2/plot_run22_composite.py`, parsed from this doc).
+
 ### The same layouts with Poisson counts (4 Dec)
 
 Poisson-drawn counts (hit = a counted particle with a time); no time noise, no background; the utility's trigger
@@ -479,6 +483,10 @@ Within θ: % of all showers [% of triggered].
 - LlhamaFit v1 (utility error about ±0.06): at 1 µs the compact layouts lead (0.30-0.37 against 0.23 disk, 0.25
   uniform grid, 0.24-0.27 spread); at 10 µs all layouts are within the error (0.08-0.16).
 - L-BFGS against step 200: within ±0.06 everywhere.
+
+![Noisy results, all tests](figures/run22_composite_noisy.png)
+
+All noisy angle tables in one figure; hatched: the same run after L-BFGS, where scored.
 
 ## Soft edge on the fixed layouts
 

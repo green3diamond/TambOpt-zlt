@@ -1,0 +1,98 @@
+"""Run 22: composite bar charts of the layout scores in docs/10_recon-decision-run22.md, one figure for the noiseless
+tests and one for the noisy ones (Poisson counts; Poisson + cosmic background). One subfigure per test (shower set,
+reconstruction, noise); in each, one group of bars per quantity (utility; triggered; share of all showers within
+0.1 ... 5 deg); colour = layout; the L-BFGS layout of a run (where scored) is the hatched bar next to the run's.
+Numbers are parsed from the doc's angle tables (bold removed, "value [share of triggered]" -> value).
+
+    python plot_run22_composite.py [doc] [out dir]
+"""
+import os, re, shutil, sys
+import numpy as np
+import matplotlib; matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+
+R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DOC = sys.argv[1] if len(sys.argv) > 1 else f"{R}/docs/10_recon-decision-run22.md"
+OUT = sys.argv[2] if len(sys.argv) > 2 else "/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/zdimitrov/tmp_rings/run22"
+
+# angle tables in doc order -> (figure, subfigure title, showers)
+TESTS = [("noiseless", "Symbolic, reconstruction B", 10240), ("noiseless", "CORSIKA 8, reconstruction B", 2798),
+         ("noiseless", "CORSIKA 8, LlhamaFit v1", 2798), ("noiseless", "CORSIKA 8, plane fit", 2798),
+         ("noisy", "Poisson: symbolic, reconstruction B", 10240), ("noisy", "Poisson: CORSIKA 8, reconstruction B", 2798),
+         ("noisy", "Poisson: CORSIKA 8, LlhamaFit v1", 2798), ("noisy", "Poisson: CORSIKA 8, plane fit", 2798),
+         ("noisy", "Poisson + background 1 µs: symbolic, reconstruction B", 10240),
+         ("noisy", "Poisson + background 10 µs: symbolic, reconstruction B", 10240),
+         ("noisy", "Poisson + background 1 µs: CORSIKA 8, LlhamaFit v1", 2798),
+         ("noisy", "Poisson + background 10 µs: CORSIKA 8, LlhamaFit v1", 2798)]
+# layouts: (row name in the doc, legend label, colour, L-BFGS row name or None); reference palette slots 1-6
+LAY = [("Cluster start, step 200 best", "Step-50 cluster start", "#257de0", "Cluster start, after L-BFGS"),
+       ("Centre start, step 200 best", "Centre start", "#f47230", "Centre start, after L-BFGS"),
+       ("Grid start, step 200 best", "Grid start", "#00b894", "Grid start, after L-BFGS"),
+       ("Uniform grid start, step 200 best", "Uniform grid start", "#f2a600", "Uniform grid start, after L-BFGS"),
+       ("Uniform grid", "Uniform grid (fixed)", "#ee7fac", None),
+       ("Disk 400 m", "Disk 400 m (fixed)", "#008a17", None)]
+QTY = ["Triggered", "≤ 0.1°", "≤ 0.25°", "≤ 0.5°", "≤ 1°", "≤ 2°", "≤ 5°"]
+
+
+def num(c):
+    m = re.match(r"^([-\d.]+)", c.replace("**", "").strip())
+    return float(m.group(1))
+
+
+tables, L = [], open(DOC).read().split("\n")
+for i, l in enumerate(L):
+    if l.startswith("| Layout | rms radius [m] | Utility |"):
+        rows, j = {}, i + 2
+        while j < len(L) and L[j].startswith("|"):
+            c = [x.strip() for x in L[j].strip().strip("|").split("|")]
+            rows[c[0].replace("*", "")] = [num(x) for x in c[2:10]]     # utility, triggered, 6 angle shares
+            j += 1
+        tables.append(rows)
+assert len(tables) == len(TESTS), f"{len(tables)} angle tables in the doc, expected {len(TESTS)}"
+
+
+def draw(fig_name):
+    idx = [k for k, t in enumerate(TESTS) if t[0] == fig_name]
+    nc = 2; nr = (len(idx) + 1) // 2
+    fig = plt.figure(figsize=(19, 4.6 * nr + 1.2))
+    sub = fig.subfigures(nr, nc, hspace=0.04, wspace=0.03)
+    sub = np.atleast_1d(sub).ravel()
+    for s, k in zip(sub, idx):
+        _, title, N = TESTS[k]; rows = tables[k]
+        ax_u, ax_p = s.subplots(1, 2, gridspec_kw=dict(width_ratios=[1.3, 7]))
+        bars = []                                                         # (value row, colour, hatched)
+        for name, lab, col, lb in LAY:
+            bars.append((rows[name], col, False))
+            if lb and lb in rows:
+                bars.append((rows[lb], col, True))
+        nb = len(bars); w = 0.84 / nb; off = (np.arange(nb) - (nb - 1) / 2) * w
+        for (v, col, h), o in zip(bars, off):
+            kw = dict(facecolor="white", edgecolor=col, hatch="////", linestyle="--", linewidth=1.0) if h else \
+                dict(facecolor=col, edgecolor="white", linewidth=0.6)
+            ax_u.bar(o, v[0], w, **kw)
+            x = np.arange(len(QTY)) + o; p = np.array(v[1:]) / 100.0
+            err = 100 * np.sqrt(p * (1 - p) / N)
+            ax_p.bar(x, v[1:], w, yerr=err, error_kw=dict(elinewidth=0.6, capsize=0, ecolor="#666666"), **kw)
+        print(f"[{fig_name}] {title}: " + ", ".join(f"{LAY[i][1]} U={rows[LAY[i][0]][0]:.3f}" for i in range(len(LAY))))
+        ax_u.set_xticks([0]); ax_u.set_xticklabels(["Utility"]); ax_u.set_xlim(-0.5, 0.5)
+        ax_p.set_xticks(np.arange(len(QTY))); ax_p.set_xticklabels(QTY)
+        ax_p.set_ylabel("Share of all showers [%]", color="#666666"); ax_u.set_ylabel("Utility", color="#666666")
+        for a in (ax_u, ax_p):
+            a.spines[["top", "right"]].set_visible(False); a.grid(axis="y", color="#e5e5e5", lw=0.6); a.set_axisbelow(True)
+            a.tick_params(colors="#444444", labelsize=9)
+        s.suptitle(f"{title}  ({N:,} showers)", fontsize=12, x=0.02, ha="left", color="#191919")
+    for s in sub[len(idx):]:
+        s.set_visible(False)
+    hand = [Patch(facecolor=c, edgecolor="white", label=l) for _, l, c, _ in LAY] + \
+        [Patch(facecolor="white", edgecolor="#666666", hatch="////", linestyle="--", label="same run after L-BFGS (where scored)")]
+    fig.legend(handles=hand, loc="upper center", ncol=7, frameon=False, fontsize=10, bbox_to_anchor=(0.5, 1.045))
+    fig.suptitle("Run 22 layouts, " + ("noiseless (expected counts, hit = expected count ≥ 1)" if fig_name == "noiseless" else
+                 "noisy (Poisson counts; + cosmic background with kNN 2-of-3 gate)") +
+                 "; error bars: binomial", y=1.075, fontsize=13)
+    out = f"{OUT}/composite_{fig_name}.png"
+    fig.savefig(out, dpi=100, bbox_inches="tight"); plt.close(fig)
+    shutil.copy(out, f"{R}/docs/figures/run22_composite_{fig_name}.png"); print("wrote", out)
+
+
+draw("noiseless"); draw("noisy")
