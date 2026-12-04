@@ -259,9 +259,10 @@ Continued to 200 steps, plus a uniform-grid start (`STARTS="best grid center ugr
 | Grid | 1.43 | 2.01 | 2.17 (190) | 2.09 | none |
 | Uniform grid | 1.49 | 2.09 | 2.16 (180) | 2.13 | 100: 5 |
 
-![First, best and last layout of the four 200-step runs](figures/run22_limiter_200steps_layouts.png)
+![First, best and last layout of the four 200-step runs, and the best after L-BFGS](figures/run22_limiter_200steps_layouts.png)
 
-Grey: the region the optimizer allows. Best layouts: `tmp_rings/run22/b200_<start>.pt`.
+Columns: first, best, last, best after 10 L-BFGS chunks (`run22_submit.sh blbfgs`, plain backpropagated gradient; utility
++0.004 to +0.055). Grey: the region the optimizer allows. Layouts: `tmp_rings/run22/{b200,lbfgs}_<start>.pt`.
 
 - Compact starts reach 2.44-2.45, spread starts 2.16; the centre run keeps growing (rms 255 -> 315 m).
 
@@ -331,7 +332,7 @@ Check: B on the same dumps reproduces the table above.
 Poisson-drawn counts (hit = a counted particle with a time); no time noise, no background; the utility's trigger
 term stays on expected counts.
 
-Symbolic scoring showers, reconstruction B (job 66046451, `tmp_rings/run22/angles_b200_poisson.npz`):
+Symbolic scoring showers, reconstruction B (job 66046451, `tmp_rings/run22/angles_b200_poisson.npz`; *italic*: the L-BFGS layouts, job 66061778):
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -339,6 +340,10 @@ Symbolic scoring showers, reconstruction B (job 66046451, `tmp_rings/run22/angle
 | Centre start, step 200 best | 315 | 1.955 | 61.6 | 1.91 [3.1] | 7.03 [11.4] | 15.61 [25.3] | 26.87 [43.6] | 37.42 [60.7] | 48.81 [79.2] | 1.30 |
 | Grid start, step 200 best | 506 | 1.760 | 64.1 | 1.92 [3.0] | 6.34 [9.9] | 14.19 [22.1] | 25.70 [40.1] | 37.61 [58.7] | 49.83 [77.8] | 1.44 |
 | Uniform grid start, step 200 best | 513 | 1.761 | 64.3 | 1.82 [2.8] | 6.04 [9.4] | 14.36 [22.3] | 25.34 [39.4] | 36.95 [57.4] | 49.78 [77.4] | 1.51 |
+| *Cluster start, after L-BFGS* | 284 | 1.893 | 59.0 | 2.28 [3.9] | 6.80 [11.5] | 14.21 [24.1] | 24.58 [41.7] | 34.03 [57.7] | 45.23 [76.7] | 1.44 |
+| *Centre start, after L-BFGS* | 315 | 1.973 | 61.6 | 1.97 [3.2] | 7.09 [11.5] | 15.77 [25.6] | 27.53 [44.7] | 37.77 [61.4] | 48.95 [79.5] | 1.24 |
+| *Grid start, after L-BFGS* | 506 | 1.767 | 64.1 | 1.90 [3.0] | 6.20 [9.7] | 14.14 [22.1] | 25.82 [40.3] | 38.11 [59.4] | 50.30 [78.5] | 1.44 |
+| *Uniform grid start, after L-BFGS* | 513 | 1.753 | 64.3 | 1.78 [2.8] | 6.13 [9.5] | 14.19 [22.1] | 25.25 [39.3] | 36.84 [57.3] | 49.74 [77.3] | 1.53 |
 | Uniform grid | 538 | 1.084 | 63.1 | 0.96 [1.5] | 3.68 [5.8] | 9.54 [15.1] | 19.55 [31.0] | 31.37 [49.7] | 46.02 [72.9] | 2.03 |
 | Disk 400 m | 283 | 1.589 | 56.3 | 1.58 [2.8] | 5.77 [10.2] | 12.77 [22.7] | 22.75 [40.4] | 32.19 [57.2] | 42.91 [76.2] | 1.49 |
 
@@ -357,7 +362,7 @@ CORSIKA 8 showers, reconstruction B (job 66046453, `tmp_rings/run22/angles_b200_
 
 Within θ: % of all showers [% of triggered].
 
-<span style="color:red">**CORSIKA 8 showers, LlhamaFit v1 with Poisson hits (job 66046456, `tmp_rings/run22/anac8p/`):**</span>
+<span style="color:red">**CORSIKA 8 showers, LlhamaFit v1 with Poisson hits (job 66046456, `tmp_rings/run22/anac8p/`; *italic*: the L-BFGS layouts, `anac8lb/`):**</span>
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -365,6 +370,10 @@ Within θ: % of all showers [% of triggered].
 | Centre start, step 200 best | 315 | 0.315 | 70.7 | 0.21 [0.3] | 0.89 [1.3] | 2.72 [3.8] | 7.54 [10.7] | 16.19 [22.9] | 33.17 [46.9] | 5.52 |
 | Grid start, step 200 best | 506 | 0.258 | 72.3 | 0.21 [0.3] | 0.75 [1.0] | 2.64 [3.7] | 7.15 [9.9] | 15.55 [21.5] | 33.63 [46.5] | 5.53 |
 | Uniform grid start, step 200 best | 513 | 0.278 | 73.5 | 0.11 [0.1] | 0.89 [1.2] | 2.29 [3.1] | 6.65 [9.0] | 15.26 [20.8] | 34.95 [47.6] | 5.47 |
+| *Cluster start, after L-BFGS* | 284 | 0.360 | 68.7 | 0.43 [0.6] | 1.32 [1.9] | 3.15 [4.6] | 7.43 [10.8] | 15.62 [22.7] | 32.06 [46.7] | 5.68 |
+| *Centre start, after L-BFGS* | 315 | 0.346 | 70.5 | 0.18 [0.3] | 1.07 [1.5] | 3.04 [4.3] | 8.18 [11.6] | 16.65 [23.6] | 33.85 [48.0] | 5.33 |
+| *Grid start, after L-BFGS* | 506 | 0.248 | 72.2 | 0.18 [0.2] | 0.86 [1.2] | 2.14 [3.0] | 6.33 [8.8] | 14.55 [20.2] | 33.45 [46.4] | 5.63 |
+| *Uniform grid start, after L-BFGS* | 513 | 0.259 | 72.7 | 0.18 [0.2] | 0.82 [1.1] | 2.57 [3.5] | 6.75 [9.3] | 15.98 [22.0] | 33.49 [46.1] | 5.63 |
 | Uniform grid | 538 | 0.228 | 72.9 | 0.11 [0.1] | 0.71 [1.0] | 2.64 [3.6] | 7.58 [10.4] | 16.55 [22.7] | 35.63 [48.9] | 5.17 |
 | Disk 400 m | 283 | 0.310 | 68.3 | 0.11 [0.2] | 1.04 [1.5] | 2.93 [4.3] | 6.93 [10.1] | 14.47 [21.2] | 30.84 [45.1] | 5.89 |
 

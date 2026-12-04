@@ -1,4 +1,5 @@
-"""Run 22b tests: start, best and last layout of the three 100-step runs on the optimizer's allowed region -> b200_layouts.png"""
+"""Run 22b tests: start, best and last layout of the four 200-step runs and the best after the L-BFGS stage (_lbfgs folders)
+on the optimizer's allowed region -> b200_layouts.png; saves the best layouts as b200_<start>.pt and lbfgs_<start>.pt"""
 import sys, numpy as np, torch, matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 R = "/n/home05/zdimitrov/tambo/TambOpt"; sys.path.insert(0, R)
 import modules.constants as C
@@ -13,7 +14,7 @@ cen = np.asarray(m.centroids_ENU); cE, cN = cen[:, 0], cen[:, 1]; gap = float(P.
 gx, gy = np.meshgrid(np.arange(cE.min() - 120, cE.max() + 120, 5.0), np.arange(cN.min() - 120, cN.max() + 120, 5.0))
 dist = np.sqrt(((gx[..., None] - cE) ** 2 + (gy[..., None] - cN) ** 2).min(-1))
 rms = lambda x, y: np.sqrt(((x - x.mean()) ** 2 + (y - y.mean()) ** 2).mean())
-fig, ax = plt.subplots(4, 3, figsize=(16, 22), layout="constrained")
+fig, ax = plt.subplots(4, 4, figsize=(21, 22), layout="constrained")
 for r, st in enumerate(("best", "center", "grid", "ugrid")):
     s = torch.load(F % st, map_location="cpu", weights_only=False); f0 = torch.load(S[st], map_location="cpu")
     sl = s["score_log"]; ub = max(sl, key=lambda d: d["U_score"]); ul = sl[-1]
@@ -21,6 +22,9 @@ for r, st in enumerate(("best", "center", "grid", "ugrid")):
     L = ((f"start (U = {sl[0]['U_score']:.2f})", np.asarray(f0["x"], float), np.asarray(f0["y"], float), "0.15"),
          (f"best, step {ub['epoch']} (U = {ub['U_score']:.2f})", np.asarray(s["best_x"], float), np.asarray(s["best_y"], float), "tab:blue"),
          (f"last, step {s['epoch']} (U = {ul['U_score']:.2f})", cur[0], cur[1], "tab:red"))
+    lb = torch.load(F.replace("_b5120/opt_state.pt", "_b5120_lbfgs/lbfgs_state.pt") % st, map_location="cpu", weights_only=False)
+    L = L + ((f"after L-BFGS (U = {float(lb['best_u']):.2f})", np.asarray(lb["best_x"], float), np.asarray(lb["best_y"], float), "tab:green"),)
+    torch.save(dict(x=torch.tensor(L[3][1]).float(), y=torch.tensor(L[3][2]).float()), O + f"tmp_rings/run22/lbfgs_{st}.pt")
     torch.save(dict(x=torch.tensor(L[1][1]).float(), y=torch.tensor(L[1][2]).float()), O + f"tmp_rings/run22/b200_{st}.pt")
     for c, (t, x, y, col) in enumerate(L):
         a = ax[r, c]
@@ -28,5 +32,5 @@ for r, st in enumerate(("best", "center", "grid", "ugrid")):
         a.scatter(cE, cN, s=3, color="0.7", lw=0, rasterized=True); a.scatter(x, y, s=16, color=col, lw=0, zorder=3)
         a.set_title(f"{NAME[st]}: {t}\nrms radius {rms(x, y):.0f} m", fontsize=11); a.set_aspect("equal")
         a.set_xlim(gx.min(), gx.max()); a.set_ylim(gy.min(), gy.max()); a.set_xlabel("East [m]"); a.set_ylabel("North [m]")
-fig.suptitle("Run 22 with revert-to-best and hit-boundary term (b = 20 m), 200 steps; first, best (top) and last layout; grey: region the optimizer allows", fontsize=13)
+fig.suptitle("Run 22 with revert-to-best and hit-boundary term (b = 20 m), 200 steps; first, best and last layout, and best after 10 L-BFGS chunks; grey: region the optimizer allows", fontsize=13)
 fig.savefig(O + "tmp_rings/run22/b200_layouts.png", dpi=100); print("ok")
