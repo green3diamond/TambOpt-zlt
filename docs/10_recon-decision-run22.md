@@ -42,11 +42,8 @@ The 15 fixed layouts, share of all showers within 0.5° [%] (nearest-point input
 | run 21 (grid start) | 5.5 | 8.8 | 10.5 | 12.1 | 12.0 | 13.0 |
 | run 20 (grid start) | 5.0 | 8.8 | 10.1 | 11.6 | 10.0 | 11.2 |
 
-- On CORSIKA 8, B is the best reconstruction on every layout except the centre blob.
-- On symbolic showers B is level with or above the plane fit and close to LlhamaFit v1. B was trained on CORSIKA 8
-  only.
-- B is the most even of A, B and C across both shower sets; C is better on CORSIKA 8 at 1° and worse on symbolic
-  showers.
+- B is best on CORSIKA 8 on every layout except the centre blob, level with the plane fit on symbolic showers
+  (trained on CORSIKA 8 only), and the most even of A, B and C.
 
 ## Not taken
 
@@ -62,10 +59,8 @@ The 15 fixed layouts, share of all showers within 0.5° [%] (nearest-point input
 
 ## Open
 
-- LlhamaFit's plane stage alone (two plane fits on the unit sphere, no delay term) is better than B on the validation
-  rows and has not been scored on the 15 fixed layouts. It is iterative, so not a drop-in for the optimizer.
-- B has not been trained on symbolic showers.
-- All of this is on nearest-point inputs without time scatter.
+- LlhamaFit's plane stage alone beats B on validation; not scored on the fixed layouts (iterative).
+- B is not trained on symbolic showers; everything is on nearest-point inputs without time scatter.
 
 ## Run 22: optimization with B
 
@@ -80,10 +75,8 @@ The 15 fixed layouts, share of all showers within 0.5° [%] (nearest-point input
 
 ## Gradient check
 
-`scripts/paper2/grad_check_variant.py`: gradient of the utility with respect to the 200 detector coordinates, on two
-disjoint batches of 5,120 symbolic showers (the size of one optimizer step), for the trigger term alone and the angle
-term alone. Reference: run 21's setup (smooth kernel, old DeepSets) with the same Trig. 1° utility. Results in
-`tmp_rings/run22/gradcheck_{B,Bsoft,ref}.json`.
+`grad_check_variant.py`: utility gradient on two batches of 5,120 symbolic showers, trigger and angle terms
+separately; reference = run 21's setup (`tmp_rings/run22/gradcheck_{B,Bsoft,ref}.json`).
 
 | | B, hard edge | B, soft edge ±5 m | Reference |
 |---|---|---|---|
@@ -104,30 +97,14 @@ term alone. Reference: run 21's setup (smooth kernel, old DeepSets) with the sam
 | Full gradient, batch 1 / batch 2 | 0.018 / 5.3 | 0.021 / 5.3 | 0.0080 / 0.0077 |
 | Cosine between the batches | 0.09 | 0.06 | 0.12 |
 
-- **Hard edge**: the trigger term has no usable gradient (10 to 40 times below the reference). With the kernel as
-  trained, a detector reads the nearest point's full energy inside the point's width and nothing outside.
-- **Soft edge** (`TAMBOPT_KERNEL_NEAREST_SOFT=5`): the cut becomes a smooth step of ±5 m with compact support. The
-  trigger gradient then equals the reference for both starts; utility, trigger share and angles are unchanged.
-- **Angle term**: 40 to 2,000 times larger than the trigger term, and its size changes by up to a factor of 250
-  between two batches (centre start). In the reference the two batches agree in size within 10 %.
-- **Centre start does not pass**: the two batches agree on the sign of a coordinate in 50 % of cases.
-- The reference's own cosine between batches is 0.06 to 0.12, so a threshold of 0.2 is stricter than what runs 20 and
-  21 worked with.
+- Hard edge: no usable trigger gradient; the soft edge (±5 m) restores it to the reference level, scores unchanged.
+- The angle term dominates (40-2,000×) and is unstable between batches; centre start: sign agreement 50 %.
 
 ## Remedies for the angle-term gradient
 
-Per-shower gradients (`scripts/paper2/grad_per_shower.py`, analysis `grad_per_shower_ana.py`): one backward pass per
-shower, with the chosen 0.25° utility and the soft edge, grid start, two batches of 5,120 symbolic showers, each also
-with the seed detached. The batch gradient is the mean of the per-shower gradients, so every remedy below is evaluated
-exactly from the stored arrays (`tmp_rings/run22/ps025_grid_{A,B}.npz`).
+Per-shower gradients (`grad_per_shower.py`), grid start, two batches (`tmp_rings/run22/ps025_grid_{A,B}.npz`).
 
-Findings, grid start:
-- The 10 largest of 5,120 showers carry essentially 100 % of the batch gradient. Per-shower gradient norm: median
-  2.5e-9, 90th percentile 0.4, 99th 5.5, maximum 12,300.
-- 61.5 % of showers have no gradient: the reward at 0.25° has no tail.
-- Unmodified, the two batches do not agree (cosine 0.00) and differ in size by a factor of 3.4.
-- The outliers have several causes (41 % of the top 1 % have a seed completed close to grazing, 18 % nearly coplanar
-  hits, 12 % three-hit showers), so no single rule on the seed's fit removes them.
+- 10 of 5,120 showers carry the batch gradient, 61.5 % have none; the batches disagree (cosine 0.00).
 
 Variants (clip p q: each shower's gradient clipped to the q-th percentile of the per-shower norms; clip cp q: the same
 per sub-batch of 8 showers; cut: no gradient through the seed for showers matching the rule):
@@ -154,27 +131,14 @@ per sub-batch of 8 showers; cut: no gradient through the seed for showers matchi
 | cut cond<1e-4 + clip s 10 | 9.57e-09 | 1.27e-08 | 0.87 | 62 | 0.51 | 39.0 | 0.17 | 8.6e+05 |
 | cut all + clip s 10 | 7.3e-10 | 8.31e-10 | 0.15 | 52 | 0.14 | 100.0 | 0.30 | 1.1e+07 |
 
-- **Remedy 1 (no gradient through unstable fits)** does not work with a narrow rule; only cutting the seed gradient
-  for the 60 % of showers with disc < 0.2 gives agreement between the batches.
-- **Remedy 2 as first proposed (clipping per sub-batch of 8)** does not work: one shower dominates its sub-batch.
-- **Clipping per shower works**: at the 90th percentile the batches agree in size within 1 % and in direction with
-  cosine 0.42, and the trigger-only gradient is 3.3 times the clipped gradient, so the trigger term carries weight.
-- Centre start (analysed 3 Dec, after the runs were submitted; 9.5 % of showers triggered, 10.7 % with a gradient
-  above 1e-6): unclipped the two batches disagree (cosine 0.01); clipped at the 95th percentile of all showers the
-  cosine is 0.65, at the 99th 0.23. The run's setting (75 % of the active showers) is about the 97th percentile of
-  all showers there, so between the two.
+- Only per-shower clipping works (90th percentile: cosine 0.42, sizes within 1 %).
 
-**Decision (user, 2 Dec): optimize with per-shower clipping** (`--clip-shower-pct`, `pool_utility_clipped` in
-`scripts/04_optimize_lbfgs_kernel.py`): one pass without gradients for the per-shower utilities, then one backward
-pass per active shower (utility above 1e-6), each shower's gradient clipped to a percentile of the active showers'
-norms (75 % of the active = the 90th percentile of all showers on the grid, 38.5 % active).
+**Decision (user, 2 Dec):** per-shower clipping at 75 % of the active showers (`--clip-shower-pct 75`).
 
 ## Run 22 result: stopped at step 275 (3 Dec)
 
-`slurm/run22_submit.sh opt 400` (2 Dec): grid and centre start, settings above plus `--clip-shower-pct 75`; outputs
-`21_malata_symbolic/test_v6_run_04_optimize_lbfgs_kernel_run22_reconB_hit3_th0p25_nearsoft5_clip75_lr10_{grid,center}_b5120`.
-Stopped by the user at step 275 of 400 (about 80 s per step, about 9 % of showers clipped per step). Utility on the
-10,240 scoring showers:
+`run22_submit.sh opt 400`, grid and centre start; stopped by the user at step 275. Utility on the 10,240 scoring
+showers:
 
 | Step | Grid start | Centre start |
 |---|---|---|
@@ -191,19 +155,13 @@ Stopped by the user at step 275 of 400 (about 80 s per step, about 9 % of shower
 | 250 | 1.48 | 1.87 |
 | 275 | 1.50 | 1.80 |
 
-- **Grid start**: flat within the scatter between scoring points; the rows of the grid dissolve into an irregular
-  spread over the same area. Step size halved at steps 175 and 275.
-- **Centre start**: fast rise to 2.05 at step 50, a compact cluster of rms radius 253 m, then a steady spread over
-  the mountain and a fall to 1.80. Step size halved at steps 150 and 250.
-- While the centre run spread, the trigger share rose (33 % at step 51, 36 % at step 200) and the share of triggered
-  showers within 0.25 deg fell (21 % to 16.5 %; from the batch values of the log).
-- Step-50 cluster: `tmp_rings/run22/center_best50.pt`; layout plot `tmp_rings/run22/layouts_now.png`.
+- Grid: flat. Centre: 2.05 at step 50 (compact cluster, rms 253 m), then spreads and falls to 1.80.
+- Step-50 cluster: `tmp_rings/run22/center_best50.pt`.
 
 ### Why the optimizer leaves the compact cluster
 
-Per-shower gradients at the step-50 cluster, two batches of 5,120 showers (`grad_per_shower.py` with the layout
-file as start, `tmp_rings/run22/ps025_best50_{A,B}.npz`; table by `scripts/paper2/grad_outward.py`). Expansion
-cosine: +1 = pure scaling up of the layout about its centroid, -1 = pure contraction.
+Per-shower gradients at the step-50 cluster (`tmp_rings/run22/ps025_best50_{A,B}.npz`); expansion cosine +1 =
+pure enlargement.
 
 | Gradient | cos(A, B) | Expansion cosine A / B | Detectors stepping outwards [%] |
 |---|---|---|---|
@@ -214,18 +172,12 @@ cosine: +1 = pure scaling up of the layout about its centroid, -1 = pure contrac
 | Clipped at 90 % of active | 0.18 | +0.19 / +0.10 | 59 / 61 |
 | Clipped at 99 % of active | 0.11 | +0.14 / +0.07 | 56 / 58 |
 
-- The clipped gradient points outwards consistently in both batches, and the batches agree only at cosine 0.17, so
-  most of each Adam step is noise.
-- The outward component comes from the gradient through the plane-fit seed: the seed part alone has expansion cosine
-  +0.23 / +0.22, the gradient with the seed detached +0.01 / +0.03. The trigger-only gradient is noise here.
-- Along pure scaling the gradient predicts a gain of +1.1 to +1.5 utility per unit of scale.
-- At this layout, of the triggered showers (31 %, median 7 hits): within 0.25 deg are 12 % of those with 3 hits,
-  23 % with 4-5, 29 % with 6-10, 24 % with 11-20 and 14 % with more than 20.
+- The outward push comes from the gradient through the plane-fit seed; it predicts +1.1 to +1.5 utility per unit
+  of scale.
 
 ### Scale scan of the step-50 cluster
 
-`scripts/paper2/scale_scan.py` (job 65789615, `tmp_rings/run22/scan_best50.npz`): the cluster scaled about its
-centroid, forward passes only, 10,240 scoring showers, run 22's kernel, reconstruction and utility.
+`scale_scan.py` (`tmp_rings/run22/scan_best50.npz`): the cluster scaled about its centroid, forward passes only.
 
 | Scale | rms radius [m] | Utility | Triggered [%] | Within 0.25 deg, of triggered [%] | Hits per triggered shower (mean) |
 |---|---|---|---|---|---|
@@ -245,37 +197,22 @@ centroid, forward passes only, 10,240 scoring showers, run 22's kernel, reconstr
 | 1.1 | 277 | 1.877 | 31.9 | 19.5 | 12.1 |
 | 1.2 | 298 | 1.928 | 32.3 | 19.1 | 11.6 |
 
-At scales 1.1 and 1.2 some detectors left the mountain and were snapped back (moves up to 95 m and 131 m), so these
-two rows are not pure scalings.
+At 1.1 and 1.2 some detectors were snapped back onto the mountain.
 
-- **Sign opposite to the gradient**: the measured slope from the pairs +-5 % and +-10 % is -0.74 and -0.79 per unit
-  of scale; backpropagation on the same showers (unclipped batch gradient) gives +0.50.
-- **Mechanism**: enlarging raises the trigger share slightly and lowers the hits per shower and the share within
-  0.25 deg.
-- **Where the loss sits**: in showers whose hit set changed (scale 1.05: -0.082 of -0.085; scale 1.1: -0.163 of
-  -0.171).
-- **The utility is rough at the metre scale**: a 0.1 % change of scale (moves below 0.5 m) changes the hit set in
-  10 % of the showers and the shower point read by some detector in 84 %; neighbouring scales differ by +-0.03 in
-  utility, and slopes from steps below 5 % are not meaningful (-2.8, -6.4, -2.1, -0.1 for +-0.1, 0.5, 1, 2 %).
-- **Not achieved**: backpropagation's own part could not be isolated, because almost no shower keeps identical
-  signals between two scales (0.4 % of the showers with non-zero utility at +-0.1 %).
+- Measured slope -0.75 per unit of scale, backpropagation +0.50: the loss is in showers whose hit set changes.
+- The utility is rough at the metre scale (±0.03 between neighbouring scales).
 
-Reading: backpropagation sees the gain of a longer baseline at fixed hits and not the cost of a detector losing its
-hit, which is a jump. The plan to limit the drift is in `docs/11_drift-limiter-plan.md`.
+Limiter plan: `docs/11_drift-limiter-plan.md`.
 
 ### Drift limiter: gate and 100-step tests (3 Dec, branch `run22`)
 
 Two additions to stage 4 (`scripts/04_optimize_lbfgs_kernel.py`), both off by default:
-- **Revert to best** (`--plateau-revert --revert-tol 0.1`): at a scoring point, if the scoring-set utility is below
-  the best by more than the tolerance, the best layout is restored, Adam restarts and the step size is halved.
-- **Hit-boundary term** (`--hit-boundary <b>`): for every detector whose hit status differs between the readings at
-  its axis distance minus b and plus b, the reconstruction and the utility are evaluated twice on that shower with
-  only this detector's signal swapped; the difference over 2b is the slope with respect to that detector's axis
-  distance, carried to the position by backpropagation and added, unclipped, to the clipped gradient.
-  G_hb = (30 / N) sum_s sum_i [u_s(rho_si + b) - u_s(rho_si - b)] / (2b) * d rho_si / d x_i.
+- **Revert to best** (`--plateau-revert --revert-tol 0.1`): more than 0.1 below the best at a scoring point ->
+  restore the best layout, halve the step size.
+- **Hit-boundary term** (`--hit-boundary b`): finite-difference slope of the utility for detectors whose hit status
+  changes within ±b along the shower radius, added to the clipped gradient.
 
-**Gate at the step-50 cluster** (`grad_per_shower.py --boundary 10,20`, two batches of 5,120 showers,
-`tmp_rings/run22/bnd_best50_{A,B}.npz`). Predicted slope of the utility along scale; measured: about -0.75.
+**Gate at the step-50 cluster** (`tmp_rings/run22/bnd_best50_{A,B}.npz`); measured slope about -0.75:
 
 | Gradient | Predicted dU/dscale, batch A / B | cos(A, B) |
 |---|---|---|
@@ -285,16 +222,9 @@ Two additions to stage 4 (`scripts/04_optimize_lbfgs_kernel.py`), both off by de
 | Clipped + boundary, b = 10 m | +0.00 / +0.73 | 0.10 |
 | Clipped + boundary, b = 20 m | +0.26 / -0.25 | 0.14 |
 
-- The boundary term has the sign of the measured slope and cancels backpropagation's outward push at b = 20 m.
-- The gate as defined in doc 11 (sum within a factor 2 of -0.75) is not passed: the sum is about zero. The two
-  batches still agree only at cosine 0.14.
-- The gate was run at the step-50 cluster only, not at the spread layout or the grid.
-- Cost: about 70 s per step of 5,120 showers on top of about 80 s.
-- Smoke test (job 65807101, 256 showers, 3 steps, step size 200): two reverts, as intended.
+- b = 20 m cancels the outward push but does not reverse it (gate not passed); cost about 70 s per step.
 
-**Test runs**: 100 steps, b = 20 m, revert tolerance 0.1, otherwise run 22's settings (`slurm/run22_submit.sh btest`,
-outputs `21_malata_symbolic/test_v6_run_04_optimize_lbfgs_kernel_run22b_bnd20_revert_clip75_lr10_{best,grid,center}_b5120`).
-Utility on the 10,240 scoring showers:
+**Test runs**: 100 steps, b = 20 m (`run22_submit.sh btest`). Utility on the scoring showers:
 
 | Step | Step-50 cluster start | Grid start | Centre start |
 |---|---|---|---|
@@ -316,22 +246,11 @@ Utility on the 10,240 scoring showers:
 | Grid | 2.01 | 1.50 | 513 / 495 | 67 / 47 | 141 |
 | Centre | 2.25 | 2.05, then 1.80 | 23 / 255 | 3 / 40 | 240 |
 
-- All three criteria of the plan are met: the cluster start holds and rises, the grid start rises, and the centre
-  start reaches the cluster's level and has not fallen by step 100.
-- One revert in the three runs (cluster start, step 50: 2.13 against a best of 2.28; step size 10 -> 5). The grid
-  and centre runs kept step size 10.
-- The centre run ends at an rms radius of 255 to 261 m, the size at which run 22 peaked; run 22 only began to
-  spread after step 50, so 100 steps do not yet show whether the limiter holds this size.
-- The cluster start grew from 253 to 282 m while gaining utility, so the gain is not a pure scaling (a pure scaling
-  to 277 m lost 0.17 in the scan).
-- Not separated: which part of the gain comes from the boundary term and which from the revert; there is no run
-  with only one of the two. One run per start, and neighbouring scoring points scatter by about 0.05 to 0.1.
+- All three pass; one revert. Not separated: boundary term against revert.
 
 ### Continuation to 200 steps (3-4 Dec)
 
-The three runs resumed from their step-100 checkpoints, plus a new run from the uniform grid of paper 1 (119 m
-spacing), all to 200 steps with the same settings (`STARTS="best grid center ugrid" bash slurm/run22_submit.sh btest 200`).
-Utility on the 10,240 scoring showers:
+Continued to 200 steps, plus a uniform-grid start (`STARTS="best grid center ugrid" ... btest 200`):
 
 | Start | Step 0 | Best by step 100 | Best by step 200 (step) | Step 200 | Reverts (step: new step size) |
 |---|---|---|---|---|---|
@@ -342,19 +261,11 @@ Utility on the 10,240 scoring showers:
 
 ![First, best and last layout of the four 200-step runs](figures/run22_limiter_200steps_layouts.png)
 
-First, best and last layout of each run (`scripts/paper2/plot_run22_limiter_layouts.py`, best layouts saved as
-`tmp_rings/run22/b200_<start>.pt`); grey: the region the optimizer allows (within 91 m of a mesh triangle centre).
+Grey: the region the optimizer allows. Best layouts: `tmp_rings/run22/b200_<start>.pt`.
 
-- The centre run, which in run 22 fell from 2.05 to 1.80, rose to 2.45.
-- Two end states: the compact starts (cluster, centre) reach about 2.44, the spread starts (grid, uniform grid) about
-  2.16, with detectors in loose groups over the whole slope.
-- The centre run kept growing in size: rms radius 255 m at step 100, 315 m at step 200, while its utility rose.
+- Compact starts reach 2.44-2.45, spread starts 2.16; the centre run keeps growing (rms 255 -> 315 m).
 
-**Utility and reconstructability at step 200, symbolic scoring showers** (`scripts/paper2/score_layouts_angles.py`,
-job 66035400, `tmp_rings/run22/angles_b200.npz`): the best layouts of the four runs, the uniform grid of paper 1
-(119 m spacing) and the 400 m disk (99 detectors); the run's 10,240 scoring showers, kernel, reconstruction B and
-utility. Within theta = share of all showers that trigger (>= 3 hits) and are reconstructed within theta. The run
-layouts were chosen as best on these showers, which favours them slightly.
+**Step 200, symbolic scoring showers, reconstruction B** (`angles_b200.npz`; run layouts chosen on these showers):
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -365,13 +276,9 @@ layouts were chosen as best on these showers, which favours them slightly.
 | Uniform grid | 538 | 1.487 | 35.1 | 1.28 [3.6] | 4.57 [13.0] | 10.82 [30.9] | 19.31 [55.1] | 26.08 [74.4] | 31.62 [90.2] | 0.87 |
 | Disk 400 m | 283 | 1.957 | 33.2 | 1.46 [4.4] | 6.26 [18.9] | 13.96 [42.1] | 22.43 [67.6] | 27.41 [82.6] | 31.17 [94.0] | 0.62 |
 
-Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
+Within θ: % of all showers [% of triggered].
 
-**Same on CORSIKA 8 showers** (`SRC=c8`, job 66035405, `tmp_rings/run22/angles_b200_c8.npz`): Hamza's CORSIKA 8 test
-showers (read in place), each placed at the decay vertex of the run's tau with the closest direction; 2,798 of the
-6,141 test showers have a tau within 3 deg; the run never saw them. With 2,798 showers a share of 6 % carries about
-+-0.45 % and a utility of 1.8 about +-0.1 (binomial, per layout; differences between layouts on the same showers are
-less uncertain, not estimated).
+**CORSIKA 8 showers, reconstruction B** (`angles_b200_c8.npz`; 2,798 showers, utility ±0.1):
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -382,21 +289,11 @@ less uncertain, not estimated).
 | Uniform grid | 538 | 1.685 | 26.3 | 3.11 [11.8] | 5.50 [20.9] | 9.76 [37.0] | 14.72 [55.9] | 19.26 [73.1] | 24.05 [91.3] | 0.82 |
 | Disk 400 m | 283 | 1.792 | 24.4 | 3.54 [14.5] | 5.93 [24.3] | 10.01 [40.9] | 14.83 [60.7] | 20.05 [82.0] | 23.27 [95.2] | 0.72 |
 
-Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
+Within θ: % of all showers [% of triggered].
 
-- Symbolic showers: the two compact layouts lead (2.44-2.45, 25 % over the disk, 64 % over the uniform grid);
-  the spread layouts reach 2.16.
-- CORSIKA showers: only the compact layouts beat the fixed ones. The cluster start rose from 1.91 (step 100) to 2.02,
-  13 % over the disk, and leads at every angle up to 0.5 deg. The two spread layouts fell from 1.79 (grid, step
-  100) to 1.67, level with the uniform grid they started from (1.69) and below the disk (1.79): their gain on the
-  symbolic showers between steps 100 and 200 does not carry over to CORSIKA.
-- The spread layouts' advantage is the trigger share (28 % against 25 %), which pays at 1 deg and wider; per
-  triggered shower they are the least precise of the optimized layouts.
+- Compact layouts lead on both shower sets; on CORSIKA the spread layouts drop to the uniform grid (1.67).
 
-**Same CORSIKA 8 showers, analytical fits** (job 66040070: hit dumps of the six layouts with run 22's kernel,
-`score_all.py RECO=dump`, `tmp_rings/run22/anac8/hits`; job 66040076: fits; table `scripts/paper2/anac8_table.py`,
-`tmp_rings/run22/anac8/tables.md`). Hits = expected count >= 1 and a time; a shower without a fit counts as 180 deg;
-utility = run 22's (step trigger on the dumped expected counts, reward centred on 0.25 deg).
+**CORSIKA 8 showers, analytical fits** (`tmp_rings/run22/anac8/`; no fit = 180°):
 
 <span style="color:red">**LlhamaFit v1 (`ana_fit_hits.py v1`, `TAMBOPT_ANA_MODEL=llhama`):**</span>
 
@@ -409,7 +306,7 @@ utility = run 22's (step trigger on the dumped expected counts, reward centred o
 | Uniform grid | 538 | 0.761 | 26.3 | 0.32 [1.2] | 2.43 [9.2] | 5.79 [22.0] | 11.47 [43.6] | 15.65 [59.4] | 19.91 [75.6] | 1.31 |
 | Disk 400 m | 283 | 1.168 | 24.4 | 1.22 [5.0] | 3.61 [14.8] | 8.15 [33.3] | 13.87 [56.7] | 18.23 [74.6] | 21.94 [89.8] | 0.82 |
 
-Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
+Within θ: % of all showers [% of triggered].
 
 Plane fit through the hits alone (`score_variant_hits.py --plane`, no network; the seed of reconstruction B):
 
@@ -422,28 +319,17 @@ Plane fit through the hits alone (`score_variant_hits.py --plane`, no network; t
 | Uniform grid | 538 | 1.402 | 26.3 | 2.86 [10.9] | 4.90 [18.6] | 7.97 [30.3] | 13.26 [50.3] | 17.19 [65.3] | 21.66 [82.2] | 0.99 |
 | Disk 400 m | 283 | 1.571 | 24.4 | 3.65 [14.9] | 5.33 [21.8] | 8.43 [34.5] | 13.15 [53.8] | 18.26 [74.7] | 21.73 [88.9] | 0.89 |
 
-Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
+Within θ: % of all showers [% of triggered].
 
-Check: reconstruction B on the same dumps reproduces the CORSIKA table above to the digit in every angle column; its
-utility is 0.01-0.02 lower (1.663-2.009), from the trigger term computed on the stored counts.
+Check: B on the same dumps reproduces the table above.
 
-- With either analytical fit the compact layouts lead: LlhamaFit v1 1.18 (cluster) and 1.13 (centre) against 1.17 for
-  the 400 m disk and 0.76-0.77 for all three spread layouts; the plane fit 1.67 / 1.66 against 1.57 (disk) and
-  1.40 (uniform grid).
-- The cluster start is level with the disk under LlhamaFit v1 (1.18 against 1.17, within the +-0.1 error): its gain
-  over the disk with reconstruction B (2.02 against 1.79) depends on the reconstruction it was optimized with.
-- Under LlhamaFit v1 the spread layouts gain nothing over the uniform grid (0.77 against 0.76); under the plane fit
-  the grid start gains 0.19 over it.
-- Reconstruction B is ahead of both fits on every layout (cluster: 2.02 against 1.67 plane fit and 1.18 LlhamaFit v1),
-  most at 0.25 to 0.5 deg; at 0.1 deg the plane fit is level with B (4.0 against 4.1 % for the cluster).
+- Compact layouts lead with both fits; under LlhamaFit v1 the cluster is level with the disk (1.18 against 1.17).
+- B beats both fits on every layout.
 
 ### The same layouts with Poisson counts (4 Dec)
 
-Everything above, including the optimization, is noise-free: a hit is an expected count >= 1 with a time, and the
-utility's trigger is the smoothed version of that threshold. Here the counts are Poisson-drawn (hit = a counted
-particle with a time; `score_layouts_angles.py COUNTING=poisson`, `ana_fit_hits.py --poisson 7`,
-`score_variant_hits.py --plane --poisson 7`). No time noise, no background; the utility's trigger term stays on the
-expected counts, as in Stage 4.
+Poisson-drawn counts (hit = a counted particle with a time); no time noise, no background; the utility's trigger
+term stays on expected counts.
 
 Symbolic scoring showers, reconstruction B (job 66046451, `tmp_rings/run22/angles_b200_poisson.npz`):
 
@@ -456,7 +342,7 @@ Symbolic scoring showers, reconstruction B (job 66046451, `tmp_rings/run22/angle
 | Uniform grid | 538 | 1.084 | 63.1 | 0.96 [1.5] | 3.68 [5.8] | 9.54 [15.1] | 19.55 [31.0] | 31.37 [49.7] | 46.02 [72.9] | 2.03 |
 | Disk 400 m | 283 | 1.589 | 56.3 | 1.58 [2.8] | 5.77 [10.2] | 12.77 [22.7] | 22.75 [40.4] | 32.19 [57.2] | 42.91 [76.2] | 1.49 |
 
-Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
+Within θ: % of all showers [% of triggered].
 
 CORSIKA 8 showers, reconstruction B (job 66046453, `tmp_rings/run22/angles_b200_c8_poisson.npz`):
 
@@ -469,7 +355,7 @@ CORSIKA 8 showers, reconstruction B (job 66046453, `tmp_rings/run22/angles_b200_
 | Uniform grid | 538 | 1.409 | 73.4 | 2.86 [3.9] | 5.22 [7.1] | 8.65 [11.8] | 14.65 [20.0] | 22.94 [31.3] | 40.67 [55.4] | 4.10 |
 | Disk 400 m | 283 | 1.475 | 67.5 | 3.47 [5.1] | 5.25 [7.8] | 9.22 [13.7] | 14.44 [21.4] | 22.19 [32.9] | 35.20 [52.1] | 4.59 |
 
-Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
+Within θ: % of all showers [% of triggered].
 
 <span style="color:red">**CORSIKA 8 showers, LlhamaFit v1 with Poisson hits (job 66046456, `tmp_rings/run22/anac8p/`):**</span>
 
@@ -482,7 +368,7 @@ Within theta: share of all showers that trigger and are reconstructed within the
 | Uniform grid | 538 | 0.228 | 72.9 | 0.11 [0.1] | 0.71 [1.0] | 2.64 [3.6] | 7.58 [10.4] | 16.55 [22.7] | 35.63 [48.9] | 5.17 |
 | Disk 400 m | 283 | 0.310 | 68.3 | 0.11 [0.2] | 1.04 [1.5] | 2.93 [4.3] | 6.93 [10.1] | 14.47 [21.2] | 30.84 [45.1] | 5.89 |
 
-Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
+Within θ: % of all showers [% of triggered].
 
 CORSIKA 8 showers, plane fit through the Poisson hits:
 
@@ -495,32 +381,16 @@ CORSIKA 8 showers, plane fit through the Poisson hits:
 | Uniform grid | 538 | 0.508 | 72.9 | 1.39 [1.9] | 2.11 [2.9] | 3.18 [4.4] | 6.04 [8.3] | 11.22 [15.4] | 23.23 [31.9] | 9.37 |
 | Disk 400 m | 283 | 0.608 | 68.3 | 1.93 [2.8] | 2.57 [3.8] | 3.47 [5.1] | 5.61 [8.2] | 9.79 [14.3] | 21.09 [30.9] | 8.97 |
 
-Within theta: share of all showers that trigger and are reconstructed within theta [share of the triggered showers].
+Within θ: % of all showers [% of triggered].
 
-- Poisson counting roughly doubles the trigger share (CORSIKA: 24-28 % to 68-73 %; symbolic: 33-39 % to 56-64 %):
-  detectors below an expected count of 1 now fire with probability 1 - exp(-mu), and many weak, far-off detectors
-  add up to 3 hits. Those showers are poorly reconstructed (median error of the triggered: 1.3-2.0 deg symbolic,
-  4-4.6 deg CORSIKA, against 0.6-0.9 deg noise-free).
-- Reconstruction B: the optimized layouts still lead on the symbolic showers (1.92-1.96 compact, 1.76 spread, against
-  1.59 disk and 1.08 uniform grid). On CORSIKA the compact layouts lead (1.66-1.67) and the spread layouts are level
-  with the disk (1.46-1.47 against 1.48) and the uniform grid (1.41); within the +-0.1 error only the compact lead
-  over the disk (about 0.19) is clear.
-- The centre start is level with or slightly ahead of the cluster start under Poisson counts (symbolic 1.96 against
-  1.92, CORSIKA 1.67 against 1.66), the reverse of the noise-free order.
-- Analytical fits break down with Poisson hits: LlhamaFit v1 0.23-0.38, the plane fit 0.51-0.67 (noise-free:
-  0.76-1.18 and 1.40-1.67). Both weight every counted hit equally, so the extra single-particle hits far from the
-  axis dominate; the layout order is unchanged but within the error. They need a hit selection (e.g. >= 2 particles)
-  or count weighting to rank layouts.
+- The trigger share roughly doubles, but the extra showers are poorly reconstructed.
+- Reconstruction B: compact layouts still lead (CORSIKA: +0.19 over the disk); spread layouts level with the disk.
+- Analytical fits break down (every counted hit weighted equally).
 
 ## Soft edge on the fixed layouts
 
-Reconstruction B, nearest-point kernel with the hard cut against the soft edge of ±5 m, scored with `score_all.py`
-(`RECON_TYPE=variant`); "Trig. 1° utility" is the first-choice utility (Poisson trigger probability × reward at 1°).
-Files `tmp_rings/run22/util_{sym,c8}_w{0,5}.json`.
-
-- The soft edge changes the utility by +0.65 % (symbolic) and +0.97 % (CORSIKA 8) on average, at most 1.9 %.
-- Trigger shares rise by 0 to 1 point; B's median error changes by at most 0.03°.
-- CORSIKA 8: no layout changes rank. Symbolic: 4 layouts swap neighbouring ranks, their values differ by under 1 %.
+Hard against soft (±5 m) kernel edge, reconstruction B, first-choice utility (`tmp_rings/run22/util_{sym,c8}_w{0,5}.json`):
+the utility changes by under 2 %, no rank change on CORSIKA 8.
 
 #### symbolic (5,000 showers): hard / soft (5 m) kernel edge, reconstruction B
 
@@ -542,8 +412,6 @@ Files `tmp_rings/run22/util_{sym,c8}_w{0,5}.json`.
 | run 20 (centre start) | 0.2590 / 0.2582 | 5 / 6 | 63.1 / 63.6 | 36.2 / 36.3 | 0.93 / 0.93 | 53.5 / 52.6 |
 | run 21 (centre start) | 0.2945 / 0.2961 | 2 / 2 | 65.7 / 66.1 | 39.4 / 39.3 | 0.80 / 0.79 | 58.2 / 58.6 |
 
-Utility change soft against hard: mean +0.65 %, range -0.27 to +1.34 %; layouts whose rank changes: 4 of 15.
-
 #### CORSIKA 8 (2,798 showers): hard / soft (5 m) kernel edge, reconstruction B
 
 | Layout | Trig. 1° utility | rank | Trigger probability [%] | >= 3 hits [%] | Median, triggered [°] | <= 1° of triggered [%] |
@@ -564,24 +432,11 @@ Utility change soft against hard: mean +0.65 %, range -0.27 to +1.34 %; layouts 
 | run 20 (centre start) | 0.2807 / 0.2833 | 5 / 5 | 72.0 / 72.6 | 25.4 / 26.4 | 0.84 / 0.81 | 55.6 / 55.4 |
 | run 21 (centre start) | 0.2905 / 0.2919 | 2 / 2 | 72.7 / 73.3 | 26.6 / 27.8 | 0.78 / 0.78 | 59.1 / 58.3 |
 
-Utility change soft against hard: mean +0.97 %, range -0.64 to +1.85 %; layouts whose rank changes: 0 of 15.
-
 ## Utility
 
-The first-choice utility ranks the fixed layouts by coverage: its trigger term is the Poisson probability that 3
-detectors see a particle, 63-72 % on average and high even where no detector expects a full particle, while only
-25-37 % of showers have 3 hits and a good reconstruction. Candidate utilities were evaluated on the saved per-shower
-results (`tmp_rings/run22/util_alt.py`, soft edge, reconstruction B).
-
-- Moving the reward from 1° to 0.5° with the same trigger term changes little.
-- Counting a shower only when it has at least 3 hits reproduces the ranking of the share within 0.5° or 0.25°.
-- Chosen (user, 2 Dec): at least 3 hits × reward centred on 0.25°. In the optimizer the hit count is the smooth step
-  mode (`TAMBOPT_TRIG_MODE=step`, per detector sigmoid(10 (μ - 1)), per shower sigmoid(5 (sum - 2.5)),
-  `TAMBOPT_TRIG_KSTEP=2.5`: exactly 3 hits count 0.92), reward `TRIG_THETA=0.25`, `TRIG_WIDTH=0.1`, lambda 0.
-  The tables use a hard count of 3 hits.
-- Symbolic showers: the 300-400 m disks lead under the chosen utility, 43-44 % above the uniform grid and ahead of
-  run 21. CORSIKA 8: run 20 and run 21 lead, the 400 m disk is 6 % above the uniform grid. The size of the density
-  reward depends on the shower set.
+The first-choice utility (Poisson trigger probability × reward at 1°) ranks by coverage. Chosen (user, 2 Dec):
+>= 3 hits × reward at 0.25° (`TRIG_MODE=step`, `TRIG_THETA=0.25`, `TRIG_WIDTH=0.1`, lambda 0); the tables use a
+hard 3-hit count (`tmp_rings/run22/util_alt.py`).
 
 #### Symbolic (5,000 showers), % of the uniform grid (rank)
 
