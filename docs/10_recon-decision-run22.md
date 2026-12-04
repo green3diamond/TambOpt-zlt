@@ -345,71 +345,8 @@ Utility on the 10,240 scoring showers:
 - Statistics of the layouts: `tmp_rings/run22/b_final_stats.py`; plot of the cluster start against its step-10
   layout: `tmp_rings/run22/b_best_vs_start.png` (`plot_b_best.py`).
 
-**Utility and reconstructability against fixed layouts, at step 100** (`scripts/paper2/score_layouts_angles.py`, job 65925451,
-`tmp_rings/run22/angles_b100.npz`): the best layouts of the three 100-step runs, the step-50 cluster of run 22, the
-uniform grid of paper 1 (119 m spacing) and the 400 m disk (99 detectors); the run's 10,240 scoring showers, kernel,
-reconstruction B and utility. Within theta = share of all scoring showers that trigger (>= 3 hits) and are
-reconstructed within theta.
-
-| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Cluster start, step 100 | 282 | **2.362** | 36.3 | 2.22 | **7.73** | **16.18** | 24.11 | 30.02 | 34.10 | 0.59 |
-| Centre start, step 100 | 255 | 2.247 | 33.6 | **2.34** | 7.39 | 14.78 | 22.64 | 28.07 | 31.61 | 0.59 |
-| Grid start, step 100 | 495 | 2.011 | **40.3** | 1.73 | 6.19 | 14.52 | **24.55** | **32.33** | **37.78** | 0.73 |
-| Step-50 cluster (run 22) | 253 | 2.049 | 31.0 | 1.95 | 6.72 | 13.50 | 20.41 | 25.50 | 28.99 | 0.60 |
-| Uniform grid | 538 | 1.487 | 35.1 | 1.28 | 4.57 | 10.82 | 19.31 | 26.08 | 31.62 | 0.87 |
-| Disk 400 m | 283 | 1.957 | 33.2 | 1.46 | 6.26 | 13.96 | 22.43 | 27.41 | 31.17 | 0.62 |
-
-Same, as share of the triggered showers [%]:
-
-| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
-|---|---|---|---|---|---|---|
-| Cluster start, step 100 | 6.1 | 21.3 | 44.6 | 66.4 | 82.7 | 93.9 |
-| Centre start, step 100 | 7.0 | 22.0 | 43.9 | 67.3 | 83.5 | 94.0 |
-| Grid start, step 100 | 4.3 | 15.4 | 36.0 | 60.9 | 80.2 | 93.7 |
-| Step-50 cluster (run 22) | 6.3 | 21.7 | 43.6 | 65.9 | 82.3 | 93.6 |
-| Uniform grid | 3.6 | 13.0 | 30.9 | 55.1 | 74.4 | 90.2 |
-| Disk 400 m | 4.4 | 18.9 | 42.1 | 67.6 | 82.6 | 94.0 |
-
-- All three optimized layouts beat the uniform grid (1.49) and the 400 m disk (1.96) in utility; the cluster start
-  by 21 % over the disk.
-- At the utility's angle (0.25 deg) the cluster start reconstructs 7.7 % of all showers, the disk 6.3 %, the uniform
-  grid 4.6 %. At 1 deg and wider the grid start leads, through its larger trigger share (40 %).
-- Per triggered shower the compact layouts are the most precise (21-22 % within 0.25 deg, disk 19 %, uniform grid 13 %).
-- Bias: the run layouts were chosen as best on these same scoring showers, which favours them slightly.
-
-**Same on CORSIKA 8 showers, at step 100** (`SRC=c8`, job 65928094, `tmp_rings/run22/angles_b100_c8.npz`): Hamza's CORSIKA 8 test
-showers (read in place), each placed at the decay vertex of the run's tau with the closest direction; 2,798 of the
-6,141 test showers have a tau within 3 deg. Same kernel, reconstruction B and utility; the run never saw these showers.
-
-| Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Cluster start, step 100 | 282 | **1.912** | 24.9 | **3.90** | **6.61** | **10.65** | 15.44 | 20.16 | 23.62 | 0.65 |
-| Centre start, step 100 | 255 | 1.813 | 24.8 | 3.43 | 6.11 | 10.08 | 15.48 | 20.05 | 23.30 | 0.66 |
-| Grid start, step 100 | 495 | 1.788 | **28.2** | 3.57 | 5.79 | 10.04 | **16.51** | **22.12** | **26.38** | 0.79 |
-| Step-50 cluster (run 22) | 253 | 1.682 | 22.7 | 2.93 | 5.61 | 9.54 | 14.65 | 18.73 | 21.37 | 0.64 |
-| Uniform grid | 538 | 1.685 | 26.3 | 3.11 | 5.50 | 9.76 | 14.72 | 19.26 | 24.05 | 0.82 |
-| Disk 400 m | 283 | 1.792 | 24.4 | 3.54 | 5.93 | 10.01 | 14.83 | 20.05 | 23.27 | 0.72 |
-
-As share of the triggered showers [%]:
-
-| Layout | 0.1 deg | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg |
-|---|---|---|---|---|---|---|
-| Cluster start, step 100 | 15.6 | 26.5 | 42.8 | 62.0 | 80.9 | 94.8 |
-| Centre start, step 100 | 13.9 | 24.7 | 40.7 | 62.5 | 81.0 | 94.1 |
-| Grid start, step 100 | 12.7 | 20.6 | 35.7 | 58.6 | 78.6 | 93.7 |
-| Step-50 cluster (run 22) | 12.9 | 24.8 | 42.1 | 64.7 | 82.6 | 94.3 |
-| Uniform grid | 11.8 | 20.9 | 37.0 | 55.9 | 73.1 | 91.3 |
-| Disk 400 m | 14.5 | 24.3 | 40.9 | 60.7 | 82.0 | 95.2 |
-
-- The ordering at the utility's angle holds on CORSIKA: the cluster start is first (utility 1.91, 6.6 % within
-  0.25 deg), but the margins shrink: 7 % over the disk in utility (21 % on the symbolic showers), and the uniform
-  grid (1.69) is close to the step-50 cluster (1.68).
-- All layouts trigger fewer showers on CORSIKA (23-28 % against 31-40 %), and the triggered ones are reconstructed
-  better at 0.1 deg (12-16 % against 4-7 %).
-- Statistics: 2,798 showers, so a share of 6 % carries about +-0.45 % (binomial) and a utility of 1.8 about +-0.1;
-  the layouts are scored on the same showers, so their differences are less uncertain, but differences below about
-  0.1 in utility are not significant without a paired error estimate.
+The angle tables of the step-100 layouts (symbolic and CORSIKA 8) were replaced by those of the step-200 layouts
+below; they are in git history (commit 0213020).
 
 ### Continuation to 200 steps (3-4 Dec)
 
@@ -435,8 +372,11 @@ First, best and last layout of each run (`scripts/paper2/plot_run22_limiter_layo
   2.16, with detectors in loose groups over the whole slope.
 - The centre run kept growing in size: rms radius 255 m at step 100, 315 m at step 200, while its utility rose.
 
-**Utility and reconstructability at step 200, symbolic scoring showers** (job 66035400, `tmp_rings/run22/angles_b200.npz`;
-same definitions as above; the run layouts were chosen as best on these showers):
+**Utility and reconstructability at step 200, symbolic scoring showers** (`scripts/paper2/score_layouts_angles.py`,
+job 66035400, `tmp_rings/run22/angles_b200.npz`): the best layouts of the four runs, the uniform grid of paper 1
+(119 m spacing) and the 400 m disk (99 detectors); the run's 10,240 scoring showers, kernel, reconstruction B and
+utility. Within theta = share of all showers that trigger (>= 3 hits) and are reconstructed within theta. The run
+layouts were chosen as best on these showers, which favours them slightly.
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -458,8 +398,11 @@ As share of the triggered showers [%]:
 | Uniform grid | 3.6 | 13.0 | 30.9 | 55.1 | 74.4 | 90.2 |
 | Disk 400 m | 4.4 | 18.9 | 42.1 | 67.6 | 82.6 | 94.0 |
 
-**Same on CORSIKA 8 showers** (job 66035405, `tmp_rings/run22/angles_b200_c8.npz`; 2,798 showers, utility about
-+-0.1 each):
+**Same on CORSIKA 8 showers** (`SRC=c8`, job 66035405, `tmp_rings/run22/angles_b200_c8.npz`): Hamza's CORSIKA 8 test
+showers (read in place), each placed at the decay vertex of the run's tau with the closest direction; 2,798 of the
+6,141 test showers have a tau within 3 deg; the run never saw them. With 2,798 showers a share of 6 % carries about
++-0.45 % and a utility of 1.8 about +-0.1 (binomial, per layout; differences between layouts on the same showers are
+less uncertain, not estimated).
 
 | Layout | rms radius [m] | Utility | Triggered [%] | Within 0.1 deg [%] | 0.25 deg | 0.5 deg | 1 deg | 2 deg | 5 deg | Median angle of triggered [deg] |
 |---|---|---|---|---|---|---|---|---|---|---|
