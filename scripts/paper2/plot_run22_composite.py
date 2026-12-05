@@ -1,5 +1,6 @@
 """Run 22: composite bar charts of the layout scores in docs/10_recon-decision-run22.md, one figure for the noiseless
-tests and one for the noisy ones (Poisson counts; Poisson + cosmic background). One subfigure per test (shower set,
+tests, one for the noisy ones (Poisson counts; Poisson + cosmic background) and one comparing the step-200 layouts with
+the same runs after CORSIKA 8 fine-tuning (noisy symbolic reco B and CORSIKA LlhamaFit v1). One subfigure per test (shower set,
 reconstruction, noise); in each, one group of bars per quantity (utility; triggered; share of all showers within
 0.1 ... 5 deg); colour = layout; the L-BFGS layout of a run (where scored) is the hatched bar next to the run's.
 Numbers are parsed from the doc's angle tables (bold removed, "value [share of triggered]" -> value).
@@ -32,6 +33,8 @@ LAY = [("Cluster start, step 200 best", "Step-50 cluster start", "#257de0", "Clu
        ("Uniform grid start, step 200 best", "Uniform grid start", "#f2a600", "Uniform grid start, after L-BFGS"),
        ("Uniform grid", "Uniform grid (fixed)", "#ee7fac", None),
        ("Disk 400 m", "Disk 400 m (fixed)", "#008a17", None)]
+FT = {"Cluster start, step 200 best": "Cluster start, after CORSIKA fine-tuning", "Centre start, step 200 best": "Centre start, after CORSIKA fine-tuning",
+      "Grid start, step 200 best": "Grid start, after CORSIKA fine-tuning", "Uniform grid start, step 200 best": "Uniform grid start, after CORSIKA fine-tuning"}
 QTY = ["Triggered", "≤ 0.1°", "≤ 0.25°", "≤ 0.5°", "≤ 1°", "≤ 2°", "≤ 5°"]
 
 
@@ -52,15 +55,15 @@ for i, l in enumerate(L):
 assert len(tables) == len(TESTS), f"{len(tables)} angle tables in the doc, expected {len(TESTS)}"
 
 
-def draw(fig_name):
-    idx = [k for k, t in enumerate(TESTS) if t[0] == fig_name]
+def draw(fig_name, idx=None, var="lbfgs"):
+    idx = idx if idx is not None else [k for k, t in enumerate(TESTS) if t[0] == fig_name]
     nc = 2; nr = (len(idx) + 1) // 2
     fig = plt.figure(figsize=(19, 4.6 * nr + 1.2))
     sub = fig.subfigures(nr, nc, hspace=0.04, wspace=0.03)
     sub = np.atleast_1d(sub).ravel()
     for s, k in zip(sub, idx):
         _, title, N = TESTS[k]; rows = tables[k]
-        split = fig_name == "noisy"                                       # noisy: triggered on its own axis
+        split = fig_name != "noiseless"                                   # noisy: triggered on its own axis
         if split:
             ax_u, ax_t, ax_p = s.subplots(1, 3, gridspec_kw=dict(width_ratios=[1.3, 1.3, 6], wspace=0.45))
         else:
@@ -68,11 +71,12 @@ def draw(fig_name):
         bars = []                                                         # (value row, colour, hatched)
         for name, lab, col, lb in LAY:
             bars.append((rows[name], col, False, lb is None))       # lb None = a fixed layout
-            if lb and lb in rows:
-                bars.append((rows[lb], col, True, False))
+            alt = lb if var == "lbfgs" else FT.get(name)
+            if alt and alt in rows:
+                bars.append((rows[alt], col, True, False))
         nb = len(bars); w = 0.84 / nb; off = (np.arange(nb) - (nb - 1) / 2) * w
         for (v, col, h, fixed), o in zip(bars, off):
-            kw = dict(facecolor="white", edgecolor=col, hatch="////", linestyle="--", linewidth=1.0) if h else \
+            kw = dict(facecolor="white", edgecolor=col, hatch=HATCH[var], linestyle="--", linewidth=1.0) if h else \
                 dict(facecolor=col, edgecolor="black" if fixed else "white", linewidth=1.0 if fixed else 0.6)
             ax_u.bar(o, v[0], w, **kw)
             p = np.array(v[1:]) / 100.0; err = 100 * np.sqrt(p * (1 - p) / N)
@@ -98,14 +102,19 @@ def draw(fig_name):
     for s in sub[len(idx):]:
         s.set_visible(False)
     hand = [Patch(facecolor=c, edgecolor="white" if lb else "black", label=l) for _, l, c, lb in LAY] + \
-        [Patch(facecolor="white", edgecolor="#666666", hatch="////", linestyle="--", label="same run after L-BFGS (where scored)")]
+        [Patch(facecolor="white", edgecolor="#666666", hatch=HATCH[var], linestyle="--",
+               label="same run after L-BFGS (where scored)" if var == "lbfgs" else "same run after 100 steps on CORSIKA 8 training showers")]
     fig.legend(handles=hand, loc="upper center", ncol=7, frameon=False, fontsize=10, bbox_to_anchor=(0.5, 1.045))
-    fig.suptitle("Run 22 layouts, " + ("noiseless (expected counts, hit = expected count ≥ 1)" if fig_name == "noiseless" else
-                 "noisy (Poisson counts; + cosmic background with kNN 2-of-3 gate)") +
+    fig.suptitle("Run 22 layouts, " + {"noiseless": "noiseless (expected counts, hit = expected count ≥ 1)",
+                                        "noisy": "noisy (Poisson counts; + cosmic background with kNN 2-of-3 gate)",
+                                        "c8ft": "step 200 against CORSIKA 8 fine-tuning, noisy (Poisson counts; + cosmic background)"}[fig_name] +
                  "; error bars: binomial", y=1.075, fontsize=13)
     out = f"{OUT}/composite_{fig_name}.png"
     fig.savefig(out, dpi=100, bbox_inches="tight"); plt.close(fig)
     shutil.copy(out, f"{R}/docs/figures/run22_composite_{fig_name}.png"); print("wrote", out)
 
 
+HATCH = {"lbfgs": "////", "c8ft": "xxxx"}
 draw("noiseless"); draw("noisy")
+if any("after CORSIKA fine-tuning" in k for t in tables for k in t):
+    draw("c8ft", idx=[4, 6, 8, 10, 9, 11], var="c8ft")
