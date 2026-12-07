@@ -329,7 +329,7 @@ Check: B on the same dumps reproduces the table above.
 
 ![Noiseless results, all tests](figures/run22_composite_noiseless.png)
 
-All noiseless angle tables above in one figure (`scripts/paper2/plot_run22_composite.py`, parsed from this doc).
+Noiseless: symbolic reco B, CORSIKA 8 reco B and CORSIKA 8 LlhamaFit v1 (`scripts/paper2/plot_run22_composite.py`, parsed from this doc).
 
 ### The same layouts with Poisson counts (4 Dec)
 
@@ -510,7 +510,7 @@ Within θ: % of all showers [% of triggered].
 
 ![Noisy results, all tests](figures/run22_composite_noisy.png)
 
-All noisy angle tables in one figure; hatched: the same run after L-BFGS, where scored.
+Noisy: symbolic reco B and CORSIKA 8 LlhamaFit v1, Poisson and + 1 / 10 µs background; hatched: the same run after L-BFGS.
 
 ### CORSIKA 8 fine-tuning (4-5 Dec)
 

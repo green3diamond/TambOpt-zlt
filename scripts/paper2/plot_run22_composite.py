@@ -61,6 +61,7 @@ def draw(fig_name, idx=None, var="lbfgs"):
     fig = plt.figure(figsize=(19, 4.6 * nr + 1.2))
     sub = fig.subfigures(nr, nc, hspace=0.04, wspace=0.03)
     sub = np.atleast_1d(sub).ravel()
+    any_h = False
     for s, k in zip(sub, idx):
         _, title, N = TESTS[k]; rows = tables[k]
         split = fig_name != "noiseless"                                   # noisy: triggered on its own axis
@@ -73,7 +74,7 @@ def draw(fig_name, idx=None, var="lbfgs"):
             bars.append((rows[name], col, False, lb is None))       # lb None = a fixed layout
             alt = lb if var == "lbfgs" else FT.get(name)
             if alt and alt in rows:
-                bars.append((rows[alt], col, True, False))
+                bars.append((rows[alt], col, True, False)); any_h = True
         nb = len(bars); w = 0.84 / nb; off = (np.arange(nb) - (nb - 1) / 2) * w
         for (v, col, h, fixed), o in zip(bars, off):
             kw = dict(facecolor="white", edgecolor=col, hatch=HATCH[var], linestyle="--", linewidth=1.0) if h else \
@@ -102,8 +103,8 @@ def draw(fig_name, idx=None, var="lbfgs"):
     for s in sub[len(idx):]:
         s.set_visible(False)
     hand = [Patch(facecolor=c, edgecolor="white" if lb else "black", label=l) for _, l, c, lb in LAY] + \
-        [Patch(facecolor="white", edgecolor="#666666", hatch=HATCH[var], linestyle="--",
-               label="same run after L-BFGS (where scored)" if var == "lbfgs" else "same run after 100 steps on CORSIKA 8 training showers")]
+        ([] if not any_h else [Patch(facecolor="white", edgecolor="#666666", hatch=HATCH[var], linestyle="--",
+               label="same run after L-BFGS (where scored)" if var == "lbfgs" else "same run after 100 steps on CORSIKA 8 training showers")])
     fig.legend(handles=hand, loc="upper center", ncol=7, frameon=False, fontsize=10, bbox_to_anchor=(0.5, 1.045))
     fig.suptitle("Run 22 layouts, " + {"noiseless": "noiseless (expected counts, hit = expected count ≥ 1)",
                                         "noisy": "noisy (Poisson counts; + cosmic background with kNN 2-of-3 gate)",
@@ -115,6 +116,7 @@ def draw(fig_name, idx=None, var="lbfgs"):
 
 
 HATCH = {"lbfgs": "////", "c8ft": "xxxx"}
-draw("noiseless"); draw("noisy")
+draw("noiseless", idx=[0, 1, 2])                       # the tests of the note's tables: no plane fit
+draw("noisy", idx=[4, 6, 8, 10, 9, 11])                 # symbolic reco B and CORSIKA LlhamaFit v1 only
 if any("after CORSIKA fine-tuning" in k for t in tables for k in t):
     draw("c8ft", idx=[4, 6, 8, 10, 9, 11], var="c8ft")
