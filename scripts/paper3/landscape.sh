@@ -3,26 +3,31 @@
 #   bash scripts/paper3/landscape.sh smoke        gpu_test: positions, first 5 blocks of both tables, gate
 #   bash scripts/paper3/landscape.sh full         gpu_requeue: tables (4 + 2 parts), then the tests per start, then a mail
 #   (inside a job) bash scripts/paper3/landscape.sh run <arguments of landscape.py>[ , <next command> ...]
+#   bash scripts/paper3/landscape.sh llhama       serial_requeue array: LlhamaFit v1 on the CORSIKA 8 table (llhama_landscape.py)
 W=/n/home05/zdimitrov/tambo/TambOpt; cd $W
 T=/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/zdimitrov/tmp_rings
 D=$T/run22/landscape; mkdir -p $D/log
 S=scripts/paper3/landscape.sh
 if [ "$1" = run ]; then
     shift
-    source slurm/env.sh; source slurm/gpu_gate.sh; gpu_health_gate
+    source slurm/env.sh; source slurm/gpu_gate.sh; [ -n "$CPU" ] || gpu_health_gate
     export MPLCONFIGDIR=/tmp/mplcache_$USER PYTHONDONTWRITEBYTECODE=1 TAMBOPT_TIME_MODEL=mean TAMBOPT_TIME_NOISE=0
     export TAMBOPT_UTILITY=swgo_trigger TAMBOPT_TWO_TIER_LAMBDA=0 TAMBOPT_TRIG_K=3 TAMBOPT_TRIG_KSTEP=2.5 TAMBOPT_TRIG_MU0=1 TAMBOPT_TRIG_SLOPE=10 TAMBOPT_TRIG_AREA=2 TAMBOPT_TRIG_MODE=step TAMBOPT_TRIG_THETA=0.25 TAMBOPT_TRIG_WIDTH=0.1 TAMBOPT_TRIG_QREF=5
     export TAMBOPT_KERNEL_NEAREST=1 TAMBOPT_KERNEL_NEAREST_W1=1 TAMBOPT_KERNEL_NEAREST_SOFT=5 GC_MODEL=$T/symscore/sig/RV/t5_hits_counts GC_START=$T/c8ft/ft20_nearest
     source slurm/run21sym_guard.sh || exit 1
     cmd=()
     for a in "$@" ,; do
-        if [ "$a" = , ]; then python -u scripts/paper3/landscape.py "${cmd[@]}" || exit 1; cmd=(); else cmd+=("$a"); fi
+        if [ "$a" = , ]; then python -u scripts/paper3/${PY:-landscape.py} "${cmd[@]}" || exit 1; cmd=(); else cmd+=("$a"); fi
     done
     exit 0
 fi
 SB="sbatch --parsable --chdir=$W -c 8 --mem=64g --gres=gpu:1 --mail-type=NONE -o $D/log/%x_%j.out"
 if [ "$1" = smoke ]; then
     $SB -p gpu_test -t 01:30:00 -J ls_smoke $S run positions , cache sym --blocks 0:5 , cache c8 --blocks 0:5 , gate sym , gate c8
+elif [ "$1" = llhama ]; then
+    N=39
+    CPU=1 PY=llhama_landscape.py TAMBOPT_ANA_MODEL=llhama OMP_NUM_THREADS=4 sbatch --parsable --chdir=$W -p serial_requeue -c 4 --mem=8g -t 00:40:00 \
+        --requeue --open-mode=append --mail-type=NONE -J ls_llhama --array=0-$((N - 1)) -o $D/log/%x_%A_%a.out --wrap="bash $S run fit \$SLURM_ARRAY_TASK_ID/$N"
 elif [ "$1" = full ]; then
     RQ="$SB -p gpu_requeue -t 06:00:00 --requeue --open-mode=append"; C="--constraint=a100|h100|h200"
     J=""

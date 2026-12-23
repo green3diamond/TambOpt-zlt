@@ -109,12 +109,41 @@ matters clearly on symbolic showers and less on CORSIKA~8, as the ranking was ma
 trained with 100 detectors, so we repeated the curves with its plane-fit seed alone, without the network
 (\texttt{figures/fig7\_removal\_*\_plane.pdf}): the utility falls in the same way, so the loss is not caused by the network.
 
+\subsection{Analytical reconstruction}
+We repeat the shift and the removal tests on the CORSIKA~8 showers with LlhamaFit~v1 instead of reconstruction~B
+(Fig.~\ref{fig:llh}, Table~\ref{tab:llh}). The full layouts score $U=0.72\pm0.06$ (uniform grid start) and $1.11\pm0.08$
+(centre start).
+
+The shift test stays inconclusive. The centre start loses $0.11\pm0.06$ (10\,\%) on average over all shifts, but the uniform
+grid start does not lose ($+0.02\pm0.06$), and neither average exceeds two standard errors. The largest single loss of the centre start is
+3.1 standard errors, out of 48 shifts. The removal test gives the same
+picture as reconstruction~B: 20 random detectors fewer cost 19--25\,\% and 40 fewer cost 41--46\,\%. Removing the least
+important detectors first is cheaper for the uniform grid start than with reconstruction~B, with an error of 5--7\,\% of $U$
+per value.
+
+The fit is not exactly reproducible: changing the arrival times by a few parts in $10^7$ moves $U$ by up to 0.05. The quoted
+errors come from the shower-by-shower differences and include this scatter.
+
+\begin{figure}[htb]\centering\includegraphics[width=0.85\textwidth]{fig9_llhama}
+\caption{LlhamaFit~v1 on CORSIKA~8 showers. Top: $\Delta U$ when all detectors are shifted (standard error about 0.08 per
+cell). Bottom: utility after removing detectors, relative to the full layout; points: LlhamaFit~v1 (random: mean and standard
+deviation of five orders), faint lines: reconstruction~B.}\label{fig:llh}\end{figure}
+\begin{table}[htb]\centering\small\begin{tabular}{llrrrrrr}\toprule
+&& \multicolumn{3}{c}{80 detectors left} & \multicolumn{3}{c}{60 detectors left}\\\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Reconstruction & Start & least & random & most & least & random & most\\\midrule
+LlhamaFit v1 & Uniform grid start & $-9$ & $-25$ & $-20$ & $-18$ & $-46$ & $-51$\\
+LlhamaFit v1 & Centre start & $-13$ & $-19$ & $-19$ & $-37$ & $-41$ & $-46$\\
+Reconstruction B & Uniform grid start & $-19$ & $-25$ & $-26$ & $-40$ & $-49$ & $-54$\\
+Reconstruction B & Centre start & $-16$ & $-21$ & $-19$ & $-40$ & $-42$ & $-46$\\
+\bottomrule\end{tabular}
+\caption{Change of $U$ [\%] on CORSIKA~8 against the full layout, by removal order, for the two reconstructions.}\label{tab:llh}\end{table}
+
 \subsection{Conclusion}
 \begin{itemize}
 \item The position of a single detector hardly matters, and one more detector adds at most 1--2\,\%.
 \item The arrangement as a whole matters on symbolic showers: random shifts of 20\,m already cost several percent. On
-CORSIKA~8 the test is not sensitive enough to confirm or exclude this.
-\item The number of detectors matters on both shower sets. No large group of detectors can be removed cheaply when the aim is
+CORSIKA~8 the test is not sensitive enough to confirm or exclude this, with either reconstruction.
+\item The number of detectors matters on both shower sets and with both reconstructions. No large group of detectors can be removed cheaply when the aim is
 $0.25^\circ$.
 \end{itemize}
 Not included: Poisson counts, background, and more than one pair of random directions per layout.
