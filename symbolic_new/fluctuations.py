@@ -63,7 +63,7 @@ def describe_profile(profile, smooth, depths, energy):
         "tau_first": tau[lit[0]] if len(lit) > 0 else tau[0],
         "tau_last": tau[-1],
         "R": profile["R"],
-        "X_max": profile["X_max"] / 1000,
+        "X_max": profile["X_max"] / 1000,      # in 1000 g/cm2
     }
 
 

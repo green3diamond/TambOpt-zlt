@@ -39,9 +39,25 @@ The same seed always gives the same shower. Use different seeds for the variatio
 
 In the `.npz` file the arrays are called `electron.plane_energy`, `electron.cells` and so on.
 
+## Showers for the detector pipeline
+
+`shower_set.py` takes an existing pipeline shower file and generates every shower in it again, for the same energy,
+direction and class. The new file has the same format and order. This step also needs h5py, PyTorch and showerdata.
+
+```bash
+sbatch --array=0-399 -c 8 --mem=55g -t 1:00:00 \
+    --wrap "python -m symbolic_new.shower_set draw --source old.pt --out new.pt"
+python -m symbolic_new.shower_set merge --source old.pt --out new.pt --tasks 400      # after all tasks, in a job
+```
+
+- Add `--limit 100` to both steps for a test with the first 100 showers.
+- Showers with a zenith angle outside 60 to 100 degrees are generated for the nearest angle in the range and placed
+  along their true direction. They are marked in `new_zenith_limited.npy`.
+- The parts in `new_parts/` can be deleted after the merge.
+
 ## Files
 
-The steps are listed in the order in which they run.
+The steps of the model are listed in the order in which they run.
 
 | File | Content |
 |---|---|
@@ -52,8 +68,9 @@ The steps are listed in the order in which they run.
 | `lateral.py` | energy in each ring around the axis |
 | `particles.py` | number, energy, position and arrival time of the particles |
 | `cells.py` | sum of the particles in ground cells |
+| `shower_set.py` | shower file for the detector pipeline |
 | `parameters.json` | all fitted numbers, by shower class, step and species |
 | `test_model.py` | checks of the steps and of a full shower, run with `python -m symbolic_new.test_model` |
 
 In `parameters.json`, coefficients that several species or classes share are written out for each of them, and
-unused coefficients are 0.
+unused coefficients are 0. The letters in `pairs` stand for electrons (e), muons (m) and photons (p).

@@ -25,7 +25,7 @@ def load_parameters():
     return json.loads(text, object_hook=lists_to_arrays)
 
 
-def generate_shower(energy, zenith, azimuth, shower_class, seed, parameters=None):
+def generate_shower(energy, zenith, azimuth, shower_class, seed, parameters=None, limit_zenith=False):
     """Energy on the planes and ground cells of each species.
 
     energy        energy of the primary in GeV, 1e5 to 1e7
@@ -33,22 +33,26 @@ def generate_shower(energy, zenith, azimuth, shower_class, seed, parameters=None
     azimuth       direction of travel in degrees from East to North
     shower_class  "EM" or "hadronic"
     parameters    output of load_parameters(), to avoid reading the file for every shower
+    limit_zenith  if True, a zenith angle outside the range is allowed. The shower is generated for the
+                  nearest angle in the range, and its cells are placed along the true direction.
     """
-    if not (1e5 <= energy <= 1e7 and 60 <= zenith <= 100):
+    nearest = min(max(zenith, 60), 100)
+    if not 1e5 <= energy <= 1e7 or (zenith != nearest and not limit_zenith):
         raise ValueError("the model is fitted for 1e5 to 1e7 GeV and zenith angles of 60 to 100 degrees")
     params = (parameters or load_parameters())[shower_class]
     theta, phi = np.radians([zenith, azimuth])
     direction = np.array([np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi), np.cos(theta)])
-    depths = plane_depths(direction[2])
+    cos_zenith = np.cos(np.radians(nearest))
+    depths = plane_depths(cos_zenith)
 
     # Separate random numbers for the profile and the particles.
     profile_seed, particle_seed = np.random.SeedSequence(seed).spawn(2)
-    profiles, energies = plane_energies(energy, direction[2], depths, params, np.random.default_rng(profile_seed))
+    profiles, energies = plane_energies(energy, cos_zenith, depths, params, np.random.default_rng(profile_seed))
     rng = np.random.default_rng([particle_seed.generate_state(1)[0], 0])
     shower = {}
     for species in SPECIES:
         ages = shower_age(depths, profiles[species]["X_max"])
-        cells = ground_cells(species, energy, direction, energies[species], ages, params, rng)
+        cells = ground_cells(species, energy, cos_zenith, direction, energies[species], ages, params, rng)
         shower[species] = {"plane_energy": energies[species], "cells": cells}
     return shower
 
@@ -61,14 +65,14 @@ def plane_energies(energy, cos_zenith, depths, params, rng):
     return profiles, add_fluctuations(profiles, depths, energy, params["fluctuations"], rng)
 
 
-def ground_cells(species, energy, direction, plane_energy, ages, params, rng):
+def ground_cells(species, energy, cos_zenith, direction, plane_energy, ages, params, rng):
     """Cells of one species: energy on each plane -> rings -> particles -> arrival times -> cells."""
     widths = sample_widths(energy, ages, params["width"][species], rng)
     cells = [np.zeros((0, 5))]
     for plane, E, age, width in zip(PLANES, plane_energy, ages, widths):
         if E == 0:
             continue
-        features = plane_features(energy, direction[2], E, age, moliere_radius(plane, direction[2]))
+        features = plane_features(energy, cos_zenith, E, age, moliere_radius(plane, cos_zenith))
         shares = stretch_shares(reference_shares(features, params["lateral"][species]), width)
 
         mean = mean_energy(plane, features, params["mean_energy"][species])
