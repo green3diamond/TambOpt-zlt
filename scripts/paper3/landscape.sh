@@ -5,6 +5,7 @@
 #   (inside a job) bash scripts/paper3/landscape.sh run <arguments of landscape.py>[ , <next command> ...]
 #   bash scripts/paper3/landscape.sh llhama       serial_requeue array: LlhamaFit v1 on the CORSIKA 8 table (llhama_landscape.py)
 #   bash scripts/paper3/landscape.sh noise        gpu_test: noise_landscape.py, one job of 4 GPUs per start (table, 3 fresh shower sets)
+#   bash scripts/paper3/landscape.sh llhama_noise serial_requeue array: the same with Poisson counts and background
 W=/n/home05/zdimitrov/tambo/TambOpt; cd $W
 T=/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/zdimitrov/tmp_rings
 D=$T/run22/landscape; mkdir -p $D/log
@@ -29,6 +30,10 @@ elif [ "$1" = llhama ]; then
     N=39
     CPU=1 PY=llhama_landscape.py TAMBOPT_ANA_MODEL=llhama OMP_NUM_THREADS=4 sbatch --parsable --chdir=$W -p serial_requeue -c 4 --mem=8g -t 00:40:00 \
         --requeue --open-mode=append --mail-type=NONE -J ls_llhama --array=0-$((N - 1)) -o $D/log/%x_%A_%a.out --wrap="bash $S run fit \$SLURM_ARRAY_TASK_ID/$N"
+elif [ "$1" = llhama_noise ]; then
+    N=123
+    CPU=1 PY=llhama_landscape.py TAMBOPT_ANA_MODEL=llhama OMP_NUM_THREADS=4 sbatch --parsable --chdir=$W -p serial_requeue -c 4 --mem=8g -t 01:00:00 \
+        --requeue --open-mode=append --mail-type=NONE -J ls_llnoise --array=${ARRAY:-0-$((N - 1))} -o $D/log/%x_%A_%a.out --wrap="bash $S run nfit \$SLURM_ARRAY_TASK_ID/$N"
 elif [ "$1" = noise ]; then
     for s in ugrid center; do
         PY=noise_landscape.py sbatch --parsable --chdir=$W -p gpu_test -c 32 --mem=240g --gres=gpu:4 -t 00:45:00 --mail-type=NONE -J ls_noise_$s -o $D/log/%x_%j.out \
