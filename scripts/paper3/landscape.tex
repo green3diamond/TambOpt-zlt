@@ -15,7 +15,7 @@ U = 30\,\Big\langle r_s\,\sigma\!\big((0.25^\circ-a_s)/0.1^\circ\big)\Big\rangle
 \]
 with $a_s$ the angular error and $r_s$ a smooth step at three hits. We use the two Adam + L-BFGS layouts started from the
 uniform grid and from the centre. They are scored with the nearest-point kernel and reconstruction~B on 10{,}240 symbolic
-showers and on 2{,}798 CORSIKA~8 showers, without Poisson noise or background. $\Delta U$ is the change from the optimized
+showers and on 2{,}798 CORSIKA~8 showers, without Poisson noise or background (added in Sec.~\ref{sec:noise}). $\Delta U$ is the change from the optimized
 layout on the same showers. Errors are standard errors of the shower-by-shower difference. The starting values are
 $U=2.17$ (uniform grid start) and $2.50$ (centre start) on symbolic showers, and $1.65$ and $1.82$ on CORSIKA~8.
 
@@ -138,13 +138,41 @@ Reconstruction B & Centre start & $-16$ & $-21$ & $-19$ & $-40$ & $-42$ & $-46$\
 \bottomrule\end{tabular}
 \caption{Change of $U$ [\%] on CORSIKA~8 against the full layout, by removal order, for the two reconstructions.}\label{tab:llh}\end{table}
 
+\subsection{Poisson counts and background}\label{sec:noise}
+We repeat the shift and the removal tests on symbolic showers with Poisson-drawn particle counts, and with counts plus cosmic
+background (1{,}826\,m$^{-2}$\,s$^{-1}$, 1\,\textmu s window, a detector is kept if two of itself and its two nearest neighbours
+are hit). Each layout is scored on four noise draws (Fig.~\ref{fig:noise}, Table~\ref{tab:noise}).
+
+The conclusions hold with noise. Shifting all detectors by 20\,m still costs 4--9\,\% and by 60\,m 8--16\,\%, on showers not used
+to choose the layouts. For the centre start the loss shrinks with noise, from 7\,\% to 4\,\% at 20\,m. For the uniform grid start
+it does not shrink. The removal curves barely change: 20 random detectors fewer cost 24--26\,\% and 40 fewer 46--50\,\%, with or
+without noise.
+
+These scores are somewhat optimistic. The trigger term of $U$ and the hit flags given to reconstruction~B use the expected
+counts, not the drawn ones, and B was trained without noise. The layouts and the removal order were also made without noise.
+
+\begin{figure}[htb]\centering\includegraphics[width=0.85\textwidth]{fig10_noise}
+\caption{Symbolic showers with noise, reconstruction~B. Top: change of $U$ when all detectors are shifted (mean of four shifts,
+30{,}720 showers not used to choose the layouts; bars: one standard error). Bottom: utility after removing detectors, relative to the full layout.}\label{fig:noise}\end{figure}
+\begin{table}[htb]\centering\small\begin{tabular}{llrrr}\toprule
+Start & Noise & $U$ & 20\,m shift [\%] & 60\,m shift [\%]\\\midrule
+Uniform grid & none & $2.11\pm0.03$ & $-4.5\pm1.2$ & $-12.4\pm1.3$\\
+Uniform grid & Poisson & $1.74\pm0.03$ & $-6.3\pm1.1$ & $-13.1\pm1.3$\\
+Uniform grid & Poisson + 1\,\textmu s background & $1.40\pm0.02$ & $-9.0\pm1.3$ & $-16.3\pm1.4$\\
+Centre & none & $2.41\pm0.03$ & $-7.4\pm1.1$ & $-12.1\pm1.2$\\
+Centre & Poisson & $1.92\pm0.03$ & $-5.4\pm1.0$ & $-9.6\pm1.1$\\
+Centre & Poisson + 1\,\textmu s background & $1.46\pm0.02$ & $-3.9\pm1.2$ & $-7.7\pm1.3$\\
+\bottomrule\end{tabular}
+\caption{Change of $U$ when all detectors are shifted, with noise; same showers as Table~\ref{tab:fresh}.}\label{tab:noise}\end{table}
+
 \subsection{Conclusion}
 \begin{itemize}
 \item The position of a single detector hardly matters, and one more detector adds at most 1--2\,\%.
-\item The arrangement as a whole matters on symbolic showers: random shifts of 20\,m already cost several percent. On
+\item The arrangement as a whole matters on symbolic showers: random shifts of 20\,m already cost several percent,
+with or without noise. On
 CORSIKA~8 the test is not sensitive enough to confirm or exclude this, with either reconstruction.
-\item The number of detectors matters on both shower sets and with both reconstructions. No large group of detectors can be removed cheaply when the aim is
+\item The number of detectors matters on both shower sets and with both reconstructions, and equally with noise. No large group of detectors can be removed cheaply when the aim is
 $0.25^\circ$.
 \end{itemize}
-Not included: Poisson counts, background, and more than one pair of random directions per layout.
+Not included: noise in the single-detector, 101st-detector and regional tests and on CORSIKA~8, and more than one pair of random directions per layout.
 \end{document}

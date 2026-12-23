@@ -4,6 +4,7 @@
 #   bash scripts/paper3/landscape.sh full         gpu_requeue: tables (4 + 2 parts), then the tests per start, then a mail
 #   (inside a job) bash scripts/paper3/landscape.sh run <arguments of landscape.py>[ , <next command> ...]
 #   bash scripts/paper3/landscape.sh llhama       serial_requeue array: LlhamaFit v1 on the CORSIKA 8 table (llhama_landscape.py)
+#   bash scripts/paper3/landscape.sh noise        gpu_test: noise_landscape.py, one job of 4 GPUs per start (table, 3 fresh shower sets)
 W=/n/home05/zdimitrov/tambo/TambOpt; cd $W
 T=/n/holylfs05/LABS/arguelles_delgado_lab/Everyone/zdimitrov/tmp_rings
 D=$T/run22/landscape; mkdir -p $D/log
@@ -28,6 +29,12 @@ elif [ "$1" = llhama ]; then
     N=39
     CPU=1 PY=llhama_landscape.py TAMBOPT_ANA_MODEL=llhama OMP_NUM_THREADS=4 sbatch --parsable --chdir=$W -p serial_requeue -c 4 --mem=8g -t 00:40:00 \
         --requeue --open-mode=append --mail-type=NONE -J ls_llhama --array=0-$((N - 1)) -o $D/log/%x_%A_%a.out --wrap="bash $S run fit \$SLURM_ARRAY_TASK_ID/$N"
+elif [ "$1" = noise ]; then
+    for s in ugrid center; do
+        PY=noise_landscape.py sbatch --parsable --chdir=$W -p gpu_test -c 32 --mem=240g --gres=gpu:4 -t 00:45:00 --mail-type=NONE -J ls_noise_$s -o $D/log/%x_%j.out \
+            --wrap="IFS=, read -ra G <<< \"\$CUDA_VISIBLE_DEVICES\"; i=0; p=(); for a in 'table $s' 'fresh $s 0' 'fresh $s 1' 'fresh $s 2'; do CUDA_VISIBLE_DEVICES=\${G[\$i]} bash $S run \$a > $D/log/noise_\${a// /_}.out 2>&1 & p+=(\$!); i=\$((i+1)); done; r=0; for q in \${p[@]}; do wait \$q || r=1; done; exit \$r"
+        sleep 1
+    done
 elif [ "$1" = full ]; then
     RQ="$SB -p gpu_requeue -t 06:00:00 --requeue --open-mode=append"; C="--constraint=a100|h100|h200"
     J=""
