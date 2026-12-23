@@ -48,6 +48,7 @@ from modules.optimize import utility_of_xy
 from modules.optimize.background import add_background, window_centres, knn_pairs, knn_gate, axis_distance
 from modules.optimize.counting import expected_counts, CountingTransform
 from modules.optimize.objective import UTILITY_MODE, TWO_TIER_SCALE
+import modules.optimize.objective as OBJ
 from modules.optimize.cable import cable_length
 import modules.optimize.timing as TIMING
 from modules.optimize.construction import ConstructionCost, parse as parse_construct
@@ -201,8 +202,9 @@ class BatchKernel:
     """Kernel forward for one sub-batch of pool events, same call signature as
     KernelDualLabels: (primary_batch, xy_batch) -> (B, n_det, 2) log-encoded."""
 
-    def __init__(self, clouds, bws, surface, differentiable, frames=None, species_transform=None):
+    def __init__(self, clouds, bws, surface, differentiable, frames=None, species_transform=None, rho_shift=0.0):
         self.clouds, self.bws, self.frames = clouds, bws, frames
+        self.rho_shift = rho_shift                        # hit-boundary term: signals read this far further from the axis
         self.surface, self.differentiable = surface, differentiable
         self.species_transform = species_transform        # e.g. counting.CountingTransform; None = unchanged
 
@@ -214,7 +216,7 @@ class BatchKernel:
             mom = {} if lead else None
             E, T = compute_labels_batch(c, e_det, n_det, self.surface,
                                         differentiable=self.differentiable, bandwidth=w,
-                                        frames=self.frames, moments=mom)
+                                        frames=self.frames, moments=mom, rho_shift=self.rho_shift)
             outs.append(torch.stack([torch.log1p(E), torch.log1p(T * T_LOG_SCALE)], dim=-1))
             moms.append(mom)
         if UTILITY_MODE == "swgo_trigger" or lead:        # expected detected particles (2 m^2), with gradients
@@ -297,7 +299,7 @@ class NoisyGated:
         return torch.stack([torch.log1p(E), torch.log1p(t)], dim=-1)
 
 
-def pool_utility(xy_module, batch, surface, recon, chunk, backward, resp=None, gen=None):
+def pool_utility(xy_module, batch, surface, recon, chunk, backward, resp=None, gen=None, collect=None):
     """U over a pool batch, sub-batch by sub-batch. U is a mean of per-event terms,
     so weighting each sub-batch by its share and calling backward per sub-batch
     gives the full-batch gradient with memory set by `chunk`, not the batch.
@@ -329,6 +331,8 @@ def pool_utility(xy_module, batch, surface, recon, chunk, backward, resp=None, g
             if hasattr(recon, "bind"):                    # --recon-type analytic: counts and truth of this sub-batch
                 recon.bind(kern, p_lo)
             U, r, parts = utility_of_xy(x, y, p_lo, kern, recon)
+            if collect is not None:                       # per-shower utility (swgo_trigger), in pool order
+                collect.append(OBJ.LAST["u"])
             share = (hi - lo) / N
             if backward:
                 (-share * U).backward()
@@ -444,7 +448,7 @@ AUTO_CHUNK_START = 256        # --chunk 0 / --score-chunk 0: start here, x AUTO_
 AUTO_CHUNK_BACKOFF = 0.8      # steps of 20 %: ends within ~20 % of the largest sub-batch that fits (halving: up to 2x)
 
 
-def pool_utility_auto(args, attr, xy_module, batch, surface, recon, backward, resp=None, genf=None):
+def pool_utility_auto(args, attr, xy_module, batch, surface, recon, backward, resp=None, genf=None, collect=None):
     """pool_utility with the sub-batch size args.<attr> ('chunk' or 'score_chunk') chosen from the GPU's memory: on a
     CUDA out-of-memory error the gradients accumulated so far by this call are restored, the size is cut by
     AUTO_CHUNK_BACKOFF (kept for
@@ -454,8 +458,10 @@ def pool_utility_auto(args, attr, xy_module, batch, surface, recon, backward, re
     while True:
         try:
             return pool_utility(xy_module, batch, surface, recon, getattr(args, attr), backward, resp=resp,
-                                gen=genf() if genf is not None else None)
+                                gen=genf() if genf is not None else None, collect=collect)
         except torch.OutOfMemoryError:
+            if collect is not None:
+                collect.clear()
             n = getattr(args, attr)
             if n <= 1:
                 raise
@@ -465,6 +471,121 @@ def pool_utility_auto(args, attr, xy_module, batch, surface, recon, backward, re
             torch.cuda.empty_cache()
             setattr(args, attr, max(1, min(n - 1, int(n * AUTO_CHUNK_BACKOFF))))
             print(f"  [auto chunk] out of GPU memory at {attr}={n}: -> {getattr(args, attr)}", flush=True)
+
+
+CLIP_U_MIN = 1e-6      # --clip-shower-pct: showers with a per-shower utility below this give no gradient (not computed)
+
+
+def pool_utility_clipped(args, xy_module, batch, surface, recon):
+    """--clip-shower-pct q: the step gradient with every shower's own gradient clipped to the q-th percentile of the
+    per-shower gradient norms of the batch's ACTIVE showers (per-shower utility > CLIP_U_MIN; the others are skipped,
+    their gradient is ~0). A few showers with a nearly degenerate plane-fit seed otherwise carry the whole batch
+    gradient (docs/10_recon-decision-run22.md). One no-grad pass for the utilities, then one backward pass per active
+    shower; kernel response only (no background / gate / surrogate). Returns the totals of the no-grad pass plus
+    clip_thr, clip_share (of all showers), clip_active."""
+    us = []
+    tot = pool_utility_auto(args, "score_chunk", xy_module, batch, surface, recon, backward=False, collect=us)
+    u = torch.cat(us); N = int(u.numel())
+    act = torch.nonzero(u > CLIP_U_MIN).squeeze(1).tolist()
+    clouds, bws, prim, frames = batch
+    params = list(xy_module.parameters()); sizes = [p.numel() for p in params]
+    G = torch.zeros(len(act), sum(sizes), device=DEVICE)
+    for j, i in enumerate(act):
+        for p in params:
+            p.grad = None
+        sub = ([c[i:i + 1] for c in clouds], [w[i:i + 1] if w is not None else None for w in bws], prim[i:i + 1],
+               None if frames is None else frames[i:i + 1])
+        pool_utility(xy_module, sub, surface, recon, 1, True)
+        G[j] = torch.cat([p.grad.detach().flatten() for p in params])
+    bad = ~torch.isfinite(G).all(1)
+    G[bad] = 0.0                                          # a non-finite shower gradient is dropped, not the step
+    n = G.norm(dim=1)
+    thr = torch.quantile(n, args.clip_shower_pct / 100.0) if len(act) else n.new_zeros(())
+    sc = torch.clamp(thr / n.clamp(min=1e-30), max=1.0)
+    g = (G * sc[:, None]).sum(0) / max(N, 1)
+    if getattr(args, "hit_boundary", 0) > 0:                 # + the hit-boundary term (unclipped: it is bounded)
+        gb, info = boundary_grad_auto(xy_module, batch, surface, recon, args.hit_boundary, max(args.score_chunk, 1))
+        tot.update(info); g = g + gb.to(g.dtype)
+    for p, gp in zip(params, torch.split(g, sizes)):
+        p.grad = gp.reshape(p.shape).clone()
+    tot.update(clip_thr=float(thr), clip_share=float((sc < 1).sum()) / max(N, 1), clip_active=len(act),
+               clip_dropped=int(bad.sum()), clip_gnorm=float(g.norm()), clip_raw_gnorm=float((G.sum(0) / max(N, 1)).norm()))
+    return tot
+
+
+class FixedResponse:
+    """A prepared response (B, nd, 2) with its expected counts, in place of a kernel (boundary_grad)"""
+    def __init__(self, out, mu):
+        self.out, self.mu = out, mu
+
+    def __call__(self, primary_batch, xy_batch):
+        return self.out
+
+
+def boundary_grad(xy_module, batch, surface, recon, b, chunk=256, rows=512):
+    """--hit-boundary b: the gradient term for hits switching on or off, which backpropagation cannot see (the
+    nearest-point signal is piecewise constant). Per shower s and detector i, the signal is read also at the detector's
+    axis distance rho - b and rho + b (same depth and position; BatchKernel rho_shift). Where the hit status (count >= 1
+    and timed) differs between the two readings, the per-shower utility is evaluated twice with only this detector's
+    signal swapped, and (u(rho + b) - u(rho - b)) / 2b is the utility's slope in rho_si; backpropagation through
+    detectors_in_frames carries it to the positions. Returns (d(-U)/d(x, y) flattened like the parameters, info).
+    Forward passes only for the readings and the utilities; kernel response, swgo_trigger utility."""
+    from modules.data.dataset_builder import detectors_in_frames
+    clouds, bws, prim, frames = batch
+    N = prim.shape[0]; x, y = xy_module(); nd = x.numel()
+    coef = torch.zeros(N, nd, device=DEVICE); n_cand = n_show = 0
+    with torch.no_grad():
+        for lo in range(0, N, chunk):
+            hi = min(lo + chunk, N); p = prim[lo:hi].to(DEVICE); B = hi - lo
+            cl = [c[lo:hi].to(DEVICE, non_blocking=True) for c in clouds]
+            bw = [w[lo:hi].to(DEVICE) if w is not None else None for w in bws]
+            fr = None if frames is None else frames[lo:hi].to(DEVICE)
+            xyb = torch.stack([x, y], -1).unsqueeze(0).expand(B, -1, -1)
+            read = {}
+            for key, sh in (("0", 0.0), ("m", -b), ("p", b)):
+                kern = BatchKernel(cl, bw, surface, differentiable=False, frames=fr, rho_shift=sh)
+                out = kern(p, xyb)
+                read[key] = (out, kern.mu, (kern.mu >= 1) & (out[..., 1] > 0))
+            cand = read["m"][2] != read["p"][2]
+            cand &= ((read["0"][2].sum(1) + cand.sum(1)) >= 3)[:, None]      # showers that can reach 3 hits
+            idx = torch.nonzero(cand); n_cand += len(idx); n_show += int(cand.any(1).sum())
+            for r0 in range(0, len(idx), rows):
+                si, di = idx[r0:r0 + rows, 0], idx[r0:r0 + rows, 1]; ar = torch.arange(len(si), device=DEVICE)
+                us = []
+                for key in ("m", "p"):
+                    out, mu = read["0"][0][si].clone(), read["0"][1][si].clone()
+                    out[ar, di] = read[key][0][si, di]; mu[ar, di] = read[key][1][si, di]
+                    fixed = FixedResponse(out, mu)
+                    if hasattr(recon, "bind"):
+                        recon.bind(fixed, p[si])
+                    utility_of_xy(x, y, p[si], fixed, recon)
+                    us.append(OBJ.LAST["u"].clone())
+                coef[lo + si, di] = ((us[1] - us[0]) / (2.0 * b)).to(coef.dtype)
+    gx, gy = torch.zeros_like(x), torch.zeros_like(y)
+    if frames is not None and n_cand:
+        for lo in range(0, N, chunk):
+            hi = min(lo + chunk, N)
+            if not bool((coef[lo:hi] != 0).any()):
+                continue
+            with torch.enable_grad():
+                rho = detectors_in_frames(x, y, surface, frames[lo:hi].to(DEVICE))[0]
+                loss = -(TWO_TIER_SCALE / N) * (coef[lo:hi] * rho.to(coef.dtype)).sum()
+                a, c = torch.autograd.grad(loss, [x, y])
+            gx += a; gy += c
+    g = torch.cat([gx.flatten(), gy.flatten()]).detach()
+    return g, dict(bnd_cand=n_cand, bnd_showers=n_show, bnd_gnorm=float(g.norm()))
+
+
+def boundary_grad_auto(xy_module, batch, surface, recon, b, chunk=256):
+    """boundary_grad with the sub-batch size cut by AUTO_CHUNK_BACKOFF on a CUDA out-of-memory error"""
+    while True:
+        try:
+            return boundary_grad(xy_module, batch, surface, recon, b, chunk)
+        except torch.OutOfMemoryError:
+            if chunk <= 1:
+                raise
+            torch.cuda.empty_cache(); chunk = max(1, int(chunk * AUTO_CHUNK_BACKOFF))
+            print(f"  [boundary] out of GPU memory: sub-batch -> {chunk}", flush=True)
 
 
 def add_cable(cable, xy_module, tot, backward):
@@ -584,8 +705,16 @@ def run_main_pool(args, mountain, surface, recon, out_dir, resp=None):
             ne, ns = (epoch, sub + 1) if sub + 1 < K else (epoch + 1, 0)
             if ne < args.epochs:
                 nxt = ex.submit(lambda a: load(a, a + B), offset(ne, ns))
-            parts.append(pool_utility_auto(args, "chunk", xy_module, batch, surface, recon, backward=True, resp=resp,
-                                           genf=lambda: gen_for(bg_seed(epoch, sub))))   # per-step draws, resume-safe
+            if args.clip_shower_pct > 0:
+                parts.append(pool_utility_clipped(args, xy_module, batch, surface, recon))
+                print(f"  [clip {epoch+1}] active {parts[-1]['clip_active']} of {batch[2].shape[0]}, clipped "
+                      f"{100 * parts[-1]['clip_share']:.1f} % at {parts[-1]['clip_thr']:.3g}, |g| {parts[-1]['clip_gnorm']:.3g} "
+                      f"(unclipped {parts[-1]['clip_raw_gnorm']:.3g}), dropped {parts[-1]['clip_dropped']}"
+                      + (f"; boundary term |g| {parts[-1]['bnd_gnorm']:.3g} from {parts[-1]['bnd_cand']} detectors in "
+                         f"{parts[-1]['bnd_showers']} showers" if 'bnd_gnorm' in parts[-1] else ""), flush=True)
+            else:
+                parts.append(pool_utility_auto(args, "chunk", xy_module, batch, surface, recon, backward=True, resp=resp,
+                                               genf=lambda: gen_for(bg_seed(epoch, sub))))   # per-step draws, resume-safe
             del batch
         if K == 1:
             tot = parts[0]
@@ -652,7 +781,20 @@ def run_main_pool(args, mountain, surface, recon, out_dir, resp=None):
                 best_x = xy_module.x.detach().cpu().clone()
                 best_y = xy_module.y.detach().cpu().clone()
             print(f"  [score {epoch+1}] U_score={s:+.3f}  best={best_u:+.3f}", flush=True)
-            if args.plateau_every > 0:
+            reverted = args.plateau_revert and args.plateau_every > 0 and s < best_u - args.revert_tol
+            if reverted:              # --plateau-revert: back to the best layout, fresh optimizer, smaller step
+                with torch.no_grad():
+                    xy_module.x.data.copy_(best_x.to(DEVICE)); xy_module.y.data.copy_(best_y.to(DEVICE))
+                optimizer = (torch.optim.SGD(xy_module.parameters(), lr=args.lr) if args.optim == "sgd"
+                             else torch.optim.Adam(xy_module.parameters(), lr=args.lr))
+                if plat["lr"] <= lr_min * (1 + 1e-9):
+                    plat["stop"] = True
+                plat.update(lr=max(plat["lr"] * args.plateau_factor, lr_min), bad=0)
+                print(f"  [revert {epoch+1}] U_score {s:+.3f} < best {best_u:+.3f} - {args.revert_tol:g}: back to the best "
+                      f"layout, step size -> {plat['lr']:.3g}" + (" (minimum reached: stopping)" if plat["stop"] else ""),
+                      flush=True)
+                score_log[-1].update(reverted=True, lr=plat["lr"])
+            if args.plateau_every > 0 and not reverted:
                 if s > plat["best"] + args.plateau_tol:
                     plat.update(best=s, bad=0)
                 else:
@@ -919,7 +1061,18 @@ def main():
     ap.add_argument("--pool", choices=("main", "c8"), default="main",
                     help="c8: CORSIKA 8 training showers placed at the run's taus instead of the flow-matching corpus")
     ap.add_argument("--c8-showers", type=int, default=20000, help="--pool c8: showers held in memory")
-    ap.add_argument("--recon-type", choices=("deepsets", "analytic"), default="deepsets",
+    ap.add_argument("--clip-shower-pct", type=float, default=0.0,
+                    help="> 0: per-shower gradient clipping at this percentile of the active showers' gradient norms "
+                         "(pool_utility_clipped; kernel response, --accum 1)")
+    ap.add_argument("--hit-boundary", type=float, default=0.0, metavar="B_METRES",
+                    help="> 0 (with --clip-shower-pct): add the hit-boundary gradient term with window +-B (boundary_grad)")
+    ap.add_argument("--plateau-revert", action="store_true",
+                    help="with --plateau-every: a score more than --revert-tol below the best restores the best layout, "
+                         "resets the optimizer and cuts the step size by --plateau-factor")
+    ap.add_argument("--revert-tol", type=float, default=0.1)
+    ap.add_argument("--variant-start", default="", help="--recon-type variant: folder of the recon.pt the variant "
+                    "was built from (architecture); --recon-folder is then the recon_variants.py output folder")
+    ap.add_argument("--recon-type", choices=("deepsets", "analytic", "variant"), default="deepsets",
                     help="analytic: differentiable TamboDirReco v1 (modules/optimize/analytic_diff.py) instead of the "
                          "DeepSets recon (direction only; use the swgo_trigger utility)")
     ap.add_argument("--ana-kappa", type=float, default=10.0, help="analytic: soft-hit slope, sigmoid(kappa (mu - 1))")
@@ -952,6 +1105,12 @@ def main():
         n_plane = AR.plane_normal(torch.as_tensor(mountain.centroids_ENU, dtype=torch.float32)).to(DEVICE)
         recon = AnalyticRecon(surface, n_plane, kappa=args.ana_kappa)
         print(f"[recon] analytic v1 (differentiable), detector-plane normal {n_plane.tolist()}, kappa {args.ana_kappa}")
+    elif args.recon_type == "variant":                    # a recon_variants.py model (scripts/paper2/variant_recon.py)
+        if UTILITY_MODE != "swgo_trigger":
+            raise SystemExit("--recon-type variant needs TAMBOPT_UTILITY=swgo_trigger (expected counts)")
+        sys.path.insert(0, os.path.join(_HERE, "paper2"))
+        from variant_recon import VariantRecon
+        recon = VariantRecon(args.recon_folder, args.variant_start, surface)
     else:
         recon = load_recon(args.recon_folder, DEVICE)
     resp = None

@@ -186,7 +186,8 @@ def compute_labels_batch(clouds:   torch.Tensor,
                          sigma_spatial: float = SIGMA_SPATIAL,
                          differentiable: bool = False,
                          bandwidth: Optional[torch.Tensor] = None,
-                         moments: Optional[dict] = None) -> Tuple[torch.Tensor, torch.Tensor]:
+                         moments: Optional[dict] = None,
+                         rho_shift: float = 0.0) -> Tuple[torch.Tensor, torch.Tensor]:
     """Run the ring kernel on a batch of showers sharing one layout.
 
     Clouds come from `place_clouds_shower`; the layout is mapped into every shower's frame
@@ -213,7 +214,8 @@ def compute_labels_batch(clouds:   torch.Tensor,
             bandwidth = adaptive_bandwidths(clouds, KERNEL_INTERP_K, sigma_spatial)
         rho, z = detectors_in_frames(e_det, n_det, surface, frames.to(clouds.device))
         return GetCounts_planeaware(clouds, rho.to(clouds.dtype), z.to(clouds.dtype), bandwidth,
-                                    sigma=sigma_spatial, layer_dx=C8_PLANE_DX, moments=moments)
+                                    sigma=sigma_spatial, layer_dx=C8_PLANE_DX, moments=moments,
+                                    rho_shift=rho_shift)
 
 
 # ── Dataset builder stages ───────────────────────────────────────────────────

@@ -28,7 +28,12 @@ dev = S4.DEVICE
 mountain = S4.load_tr_mountain(C.GEOMETRY_PATH_RESOLVED, C.GEOMETRY_GROUP, C.DET_KEY, east_entry=C.EAST_ENTRY,
                                layer_east_dx=C.LAYER_EAST_DX, n_planes=C.N_PLANES)
 surface = S4.SurfaceUpMap.from_mountain(mountain, grid_h=256, grid_w=256).to(dev)
-recon = S4.load_recon(os.environ.get("RECON_DIR", C.RECON_FOLDER + "_deepsets"), dev)
+if os.environ.get("RECON_TYPE") == "variant":            # a recon_variants.py model: RECON_DIR = its output folder,
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # VARIANT_START = the recon.pt it was built from
+    from variant_recon import VariantRecon
+    recon = VariantRecon(os.environ["RECON_DIR"], os.environ["VARIANT_START"], surface)
+else:
+    recon = S4.load_recon(os.environ.get("RECON_DIR", C.RECON_FOLDER + "_deepsets"), dev)
 
 
 class HeldOut(S4.MainPool):
@@ -192,6 +197,10 @@ if REF:
     _R = torch.load(REF, map_location="cpu", weights_only=False)
     xr = torch.as_tensor(_R["x"]).float().to(dev); yr = torch.as_tensor(_R["y"]).float().to(dev)
     print(f"triggered selection AND reference layout {REF}", flush=True)
+from modules.showers import kernel as _K
+print("kernel: " + (("NEAREST point only" + (", energy with weight 1 inside its width" if _K.NEAREST_W1 else ", energy x kernel weight")) if _K.NEAREST else "default (sum over points)"), flush=True)
+if _K.NEAREST and _K.NEAREST_W1 and _K.NEAREST_SOFT > 0:
+    print(f"  soft edge at the point's width, half-width {_K.NEAREST_SOFT:g} m", flush=True)
 print(f"time model {S4.TIMING.MODEL}" + (f" (noise x{S4.TIMING.NOISE:g}, jitter {S4.TIMING.JITTER_NS:g} ns)"
                                            if S4.TIMING.enabled() else " (kernel default: plane front)"), flush=True)
 for name, path in pairs:
@@ -201,7 +210,7 @@ for name, path in pairs:
     x = torch.as_tensor(L["x"]).float().to(dev); y = torch.as_tensor(L["y"]).float().to(dev)
     acc = {k: 0.0 for k in MODES}
     a_all, e_all, det_all, trig_all, cnt_all = [], [], [], [], []
-    dump = {k: [] for k in ("t", "n", "hit", "dtrue")}
+    dump = {k: [] for k in ("t", "n", "hit", "dtrue", "E")}       # E: the recon's energy channel (log1p)
     gen = torch.Generator(device=dev); gen.manual_seed(20261107)
     if S4.TIMING.enabled():                               # time model: the same noise draws for every layout
         S4.TIMING.reseed(1)
@@ -244,7 +253,7 @@ for name, path in pairs:
                     npl = AR.local_plane_normal(nrm[None].expand(hi - lo, -1, -1), hit)
                 dtrue = torch.nn.functional.normalize(p[:, :3], dim=-1)
                 if RECO == "dump":
-                    for k, v in (("t", t_us), ("n", cnt), ("hit", hit), ("dtrue", dtrue)):
+                    for k, v in (("t", t_us), ("n", cnt), ("hit", hit), ("dtrue", dtrue), ("E", out[..., 0])):
                         dump[k].append(v.cpu())
                     det_all.append(((torch.expm1(out[..., 0]) > 1).sum(1) >= 3).cpu())
                     trig_all.append(trigger_prob(mu, 3).cpu())
@@ -261,6 +270,8 @@ for name, path in pairs:
                 det_all.append(((torch.expm1(out[..., 0]) > 1).sum(1) >= 3).cpu())
                 trig_all.append(trigger_prob(mu, 3).cpu())
                 continue
+            if hasattr(recon, "bind"):
+                recon.bind(cache, p)
             Ed, Ep, th, ph = O._predict_primary(x, y, p, cache, recon)
             Et, tht, pht = O.primary_to_physical_labels(p)
             a = O.angle_between_deg(O._sph(th, ph), O._sph(tht, pht))
@@ -298,6 +309,10 @@ for name, path in pairs:
              **{f"w{t:g}_det": float(np.mean(ad < t)) if len(ad) else float("nan") for t in (1, 2.5, 5)})
     r.update({k: float("nan") for k in acc} if RECO else acc)
     r.update(sig_scores(a, torch.cat(trig_all).numpy(), LOG_E))
+    if os.environ.get("PS_DIR"):                          # per shower, as ana_fit_hits.py --ps (for sig_ps_table.py):
+        os.makedirs(os.environ["PS_DIR"], exist_ok=True)  # a = 180 for showers that are not triggered (< 3 hits)
+        np.savez(f"{os.environ['PS_DIR']}/{name}.npz", a=np.where(cm, a, 180.0).astype(np.float32), ok=cm,
+                 trig=torch.cat(trig_all).numpy().astype(np.float32), a_raw=a.astype(np.float32))
     res[name] = r
     json.dump(res, open(out_path, "w"), indent=1)
     print(f"[{name}] " + " ".join(f"{k}={v:.4g}" for k, v in r.items() if k != "path"), flush=True)

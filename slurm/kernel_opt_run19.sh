@@ -46,7 +46,7 @@ source slurm/${RUN_GUARD:-run19}_guard.sh                  # RUN_GUARD=run20: th
 
 INIT=${1:-grid}; UTIL=${2:-current}; LAM=${3:-0.3}; LR=${4:-10}; EPOCHS=${5:-20000}; CALIB=${6:-kernel_5deg}
 RK=${RECON_DIR:-$(python -c 'import sys; sys.path.insert(0, "."); import modules.constants as C; print(C.RECON_FOLDER + "_deepsets")')}
-[ -f "$RK/recon.pt" ] || { echo "recon missing: $RK/recon.pt (run run18_pipeline.sh recon)"; exit 1; }
+[ -f "$RK/recon.pt" ] || { echo "recon missing: $RK/recon.pt (run run19_pipeline.sh recon)"; exit 1; }
 if [ "$UTIL" = current ]; then
     TAG=current
 elif [ "$UTIL" = swgotrig ]; then

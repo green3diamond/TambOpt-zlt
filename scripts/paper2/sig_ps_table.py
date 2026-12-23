@@ -1,7 +1,7 @@
 """Structure-utility tables from per-shower analytical-fit results (ana_fit_hits.py --ps): markdown.
 
 Per layout, over ALL showers of the set (a shower without >= 3 hits or without a valid fit counts as 180 deg):
-  1. trigger share (>= 3 hits), median error of the triggered showers, share within 0.3 / 0.5 / 1 deg with bootstrap
+  1. trigger share (>= 3 hits), median error of the triggered showers, share within 0.25 / 0.3 / 0.5 / 1 deg with bootstrap
      errors, and the paired difference to the grid at 0.5 deg (same showers, same bootstrap resamples);
   2. per energy bin (3 equal bins in log10 E, bins with < MIN_BIN showers dropped): trigger share, share within 0.5 deg;
   3. the sig utility relative to the grid (rank): per bin S = sum(ok q) / sum(ok)^alpha / n^(1 - alpha),
@@ -14,7 +14,7 @@ import numpy as np
 
 D, LE = sys.argv[1], np.load(sys.argv[2])
 TITLE = sys.argv[3] if len(sys.argv) > 3 else D
-MIN_BIN, NBOOT, THR = 200, 500, (0.3, 0.5, 1.0)
+MIN_BIN, NBOOT, THR = 200, 500, (0.25, 0.3, 0.5, 1.0)
 EDGES = np.linspace(5.0, 7.0, 4)
 BIN = np.clip(np.digitize(LE, EDGES[1:-1]), 0, 2)
 BN = ("low E", "mid E", "high E")
@@ -54,8 +54,8 @@ def sig(a, ok, al, d):
 g = R["grid"]; wg = (g["a"] < 0.5).astype(float)
 print(f"\n#### {TITLE} ({N} showers; per energy bin {np.bincount(BIN, minlength=3).tolist()}; bins used: "
       f"{', '.join(BN[i] for i in use)})\n")
-print("| Layout | Trig. [%] | Median, trig. [°] | ≤ 0.3° [%] | ≤ 0.5° [%] | ≤ 1° [%] | ≤ 0.5° minus grid [points] |")
-print("|---|---|---|---|---|---|---|")
+print("| Layout | Trig. [%] | Median, trig. [°] | " + " | ".join(f"≤ {t:g}° [%]" for t in THR) + " | ≤ 0.5° minus grid [points] |")
+print("|---" * (len(THR) + 4) + "|")
 best = {t: max(names, key=lambda k: (R[k]["a"] < t).mean()) for t in THR}
 for k in names:
     a, ok = R[k]["a"], R[k]["ok"].astype(bool)
