@@ -1,5 +1,5 @@
 \documentclass[11pt]{article}
-\usepackage[margin=2.2cm]{geometry}
+\usepackage[hmargin=2.2cm,vmargin=1.8cm]{geometry}
 \usepackage{graphicx,booktabs,amsmath,textcomp}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
@@ -13,21 +13,63 @@ uniform grid and from the centre) and follow the utility
 \[
 U = 30\,\Big\langle r_s\,\sigma\!\big((0.25^\circ-a_s)/0.1^\circ\big)\Big\rangle_s ,
 \]
-with $a_s$ the angular error and $r_s$ a smooth step at three hits. Two setups are used: symbolic showers with
-reconstruction~B, and 2{,}798 CORSIKA~8 showers with the analytical LlhamaFit~v1. Each is scored without noise, with
-Poisson-drawn particle counts, and with counts plus cosmic background (1{,}826\,m$^{-2}$\,s$^{-1}$, 1\,\textmu s window; a detector is
-kept if at least two of itself and its two nearest neighbours are hit).
+with $a_s$ the angular error and $r_s$ a smooth step at three hits. The layouts are scored on 10{,}240
+symbolic and 2{,}798 CORSIKA~8 showers with reconstruction~B and without noise; Sec.~\ref{sec:noise} adds noise and the
+analytical reconstruction LlhamaFit~v1. $\Delta U$ is the change from the optimized layout on the same showers, with the standard
+error of the shower-by-shower difference. The optimized layouts score $U=2.17$ (uniform grid start) and $2.50$ (centre start) on
+symbolic showers, and $1.65$ and $1.82$ on CORSIKA~8.
 
-\subsection*{Results}
+\subsection{Moving one detector}
+We move one detector over a 100\,m grid on the slope, once the one closest to the centre and once the outermost
+(Fig.~\ref{fig:move}). $U$ changes by at most about 3\,\% on symbolic showers. With the best position picked on one half of the
+showers and scored on the other, no position beats the optimum by more than two standard errors. Steps of 5\,m within $\pm50$\,m
+show the same, and within $\pm5$\,m there are no sharp jumps. The position of a single detector hardly matters.
+
+\begin{figure}[!htb]\centering\includegraphics[width=\textwidth]{fig1_move}
+\caption{$\Delta U$ when one detector (star) moves to each point of a 100\,m grid; the other 99 (dots) stay fixed.}\label{fig:move}\end{figure}
+
+\subsection{Shifting all detectors}
+We shift every detector $i$ along two random directions of its own, to $\mathbf{x}_i+\alpha\,\mathbf{d}_{1,i}+\beta\,\mathbf{d}_{2,i}$
+(Fig.~\ref{fig:shift}). On symbolic showers every shift lowers $U$. The layouts were chosen on these showers, which favours the
+optimum; on 30{,}720 other showers the loss remains, 4--7\,\% at 20\,m and 12\,\% at 60\,m. On CORSIKA~8 no loss is visible, but
+the error of one shift is about 6\,\%, so a loss of this size cannot be excluded.
+
+\begin{figure}[!htb]\centering\includegraphics[width=0.62\textwidth]{fig4_shift}
+\caption{$\Delta U$ when every detector moves $\alpha$ and $\beta$ metres along two random directions of its own (star: optimum).
+Standard error per cell: about 0.06 (symbolic) and 0.1 (CORSIKA~8).}\label{fig:shift}\end{figure}
+
+\subsection{Adding a detector}
+We add a 101st detector at each point of a 50\,m grid (Fig.~\ref{fig:add}). At the best position it gains
+$+0.034\pm0.011$ (uniform grid start) and $+0.039\pm0.011$ (centre start) on symbolic showers, about 1.6\,\%. On CORSIKA~8 the gain is
+not significant. The new detector mostly adds triggered showers, but almost none within $0.25^\circ$.
+
+\begin{figure}[!htb]\centering\includegraphics[width=\textwidth]{fig5_add_ugrid}
+\caption{Change when a 101st detector is added at each point of a 50\,m grid to the layout started from the uniform grid (dots).}\label{fig:add}\end{figure}
+
+\subsection{Removing detectors}
+We remove detectors down to 20: the least important first, the most important first, or at random (Fig.~\ref{fig:rem}). The importance is the loss
+in $U$ from removing a detector, ranked on one half of the symbolic showers; the scores are from the other half and from CORSIKA~8.
+$U$ falls from the first removals on. At random, 20 detectors fewer cost 21--25\,\% and 40 fewer 42--49\,\%, on both shower sets.
+Even the 20 least important detectors cost 14--19\,\%. With the plane fit alone, without the network, the loss is the same, so it
+does not come from the network, which was trained with 100 detectors.
+
+\begin{figure}[!htb]\centering\includegraphics[width=\textwidth]{fig7_removal_ugrid_B}
+\caption{Detectors removed from the layout started from the uniform grid. Random: mean and standard deviation of five orders.
+The centre start looks similar.}\label{fig:rem}\end{figure}
+
+\subsection{Noise and analytical reconstruction}\label{sec:noise}
+We repeat the shift and the random removal with Poisson-drawn particle counts, and with counts plus cosmic background
+(1{,}826\,m$^{-2}$\,s$^{-1}$, 1\,\textmu s window; a detector is kept if at least two of itself and its two nearest neighbours are
+hit). Symbolic showers use reconstruction~B, CORSIKA~8 showers LlhamaFit~v1 (Fig.~\ref{fig:key}, Table~\ref{tab:key}).
+
 \begin{itemize}
-\item \textbf{The number of detectors matters most.} Removing 20 random detectors costs about a quarter of $U$ on symbolic showers and
-8--25\,\% on CORSIKA~8; removing 40 costs 46--50\,\% and 28--46\,\%. This holds with and without noise.
-\item \textbf{The arrangement as a whole matters on symbolic showers.} Shifting every detector by 20\,m in a random direction
-costs 4--9\,\%, by 60\,m 8--16\,\%, with and without noise.
-\item \textbf{On CORSIKA~8 the shift test is inconclusive.} Its error of 6--9\,\% is as large as the loss seen on symbolic showers. No
-shift differs from zero by more than about two standard errors.
-\item \textbf{The position of a single detector hardly matters.} Without noise, moving one detector anywhere on the slope changes
-$U$ by at most about 3\,\% on symbolic showers, and the best place for a 101st detector adds only 1.6\,\%.
+\item \textbf{Symbolic showers:} the results hold. A 20\,m shift still costs 4--9\,\%, a 60\,m shift 8--16\,\%, and the loss from
+removing detectors does not change.
+\item \textbf{CORSIKA~8, removal:} 40 detectors fewer still cost 28--37\,\% with noise, against 41--46\,\% without.
+\item \textbf{CORSIKA~8, shift:} inconclusive. The error of 6--9\,\% is as large as the loss on symbolic showers, and no shift
+differs from zero by more than about two standard errors.
+\item \textbf{Noise itself costs more than any shift:} Poisson counts alone lower $U$ by 18--20\,\% on symbolic showers and by
+65--71\,\% on CORSIKA~8 with LlhamaFit.
 \end{itemize}
 
 \begin{figure}[!htb]\centering\includegraphics[width=\textwidth]{key_results}
@@ -38,8 +80,15 @@ five orders). Bars: one standard error of the shower-by-shower difference.}\labe
 \caption{$U$ of the full layout, and its change [\%] when all detectors are shifted by 20 or 60\,m and when 20 or 40 random
 detectors are removed.}\label{tab:key}\end{table}
 
-\subsection*{Limits}
-On symbolic showers the shifts are scored on 30{,}720 showers not used to choose the layouts. The noisy scores of
+In Table~\ref{tab:key} the symbolic shifts are scored on the 30{,}720 showers not used to choose the layouts. The noisy scores of
 reconstruction~B are somewhat optimistic: it reads the expected counts and was trained without noise. LlhamaFit reads the drawn counts.
 The trigger term $r_s$ uses expected counts in both, and hits keep their noise-free arrival times. The layouts were optimized without noise.
+
+\subsection{Conclusion}
+\begin{itemize}
+\item The position of a single detector hardly matters, and one more detector adds at most 1--2\,\%.
+\item The arrangement as a whole matters on symbolic showers, with and without noise. On CORSIKA~8 the test is not sensitive enough
+to confirm or exclude this.
+\item The number of detectors matters most, on both shower sets, with both reconstructions and with noise.
+\end{itemize}
 \end{document}
